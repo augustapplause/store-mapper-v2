@@ -1,4 +1,4 @@
-/* Store Explorer - v1.357
+/* Store Explorer - v1.358
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -1250,7 +1250,7 @@
         <div class="rx-q-rows">${rows(q)}</div>
         <div class="rx-quadrant-card-total"><span>TOTAL</span><span>${fmtInt(q.total)} / ${q.density.toFixed(1)}</span></div>
       </div>`;
-      const marker=L.marker(center,{icon:rxCheckSurroundingCardIcon(html,{dx:0,dy:0,rotation:cfg.rotation}),interactive:false,zIndexOffset:1500}).addTo(layer);
+      const marker=L.marker(center,{pane:'rxSurroundingAnnotationPane',icon:rxCheckSurroundingCardIcon(html,{dx:0,dy:0,rotation:cfg.rotation}),interactive:false,zIndexOffset:1500}).addTo(layer);
       marker._rxCardHtml=html;
       markers.push(marker);
     }
@@ -1258,7 +1258,7 @@
     overlay.annotationZoomHandler=()=>rxCheckSurroundingUpdateCardPositions();
     map.on('zoomend',overlay.annotationZoomHandler);
     rxCheckSurroundingUpdateCardPositions();
-    const title=L.marker(center,{icon:L.divIcon({className:'rx-surrounding-title-wrap',html:'<div class="rx-surrounding-title">SURROUNDING / 4 QUADRANTS</div>',iconSize:[260,32],iconAnchor:[130,16]}),interactive:false,zIndexOffset:1501}).addTo(layer);
+    const title=L.marker(center,{pane:'rxSurroundingAnnotationPane',icon:L.divIcon({className:'rx-surrounding-title-wrap',html:'<div class="rx-surrounding-title">SURROUNDING / 4 QUADRANTS</div>',iconSize:[260,32],iconAnchor:[130,16]}),interactive:false,zIndexOffset:1501}).addTo(layer);
     overlay.titleMarker=title;
   }
 
