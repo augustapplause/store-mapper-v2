@@ -1,4 +1,4 @@
-/* Store Explorer - v1.349
+/* Store Explorer - v1.350
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -1034,6 +1034,7 @@
     const overlay=state.rxCheckSurrounding?.overlay;
     if(overlay?.annotationZoomHandler)map.off('zoomend',overlay.annotationZoomHandler);
     if(overlay?.closeButton?.parentNode)overlay.closeButton.parentNode.removeChild(overlay.closeButton);
+    if(overlay?.dimElement?.parentNode)overlay.dimElement.parentNode.removeChild(overlay.dimElement);
     if(overlay?.layer && map.hasLayer(overlay.layer))map.removeLayer(overlay.layer);
     state.rxCheckSurrounding={overlay:null};
     rxCheckSurroundingRestorePanel();
@@ -1063,6 +1064,13 @@
     const requestedOuterKm=Math.max(0.1,Number(el('rxSiteAnalysisOuterRadius')?.value)||2);
     const outerRadius=Math.max(innerRadius,requestedOuterKm*1000);
     const layer=L.layerGroup();
+    let dimElement=null;
+    const dimPane=map.getPane('rxSurroundingDimPane')||map.createPane('rxSurroundingDimPane');
+    dimPane.style.zIndex='250';
+    dimPane.style.pointerEvents='none';
+    dimElement=document.createElement('div');
+    dimElement.className='rx-surrounding-map-dim';
+    dimPane.appendChild(dimElement);
 
     L.circle(center,{radius:outerRadius,color:'#6ccfe2',weight:2,opacity:.95,fillColor:'#4bb6cc',fillOpacity:.035,interactive:false}).addTo(layer);
     L.circle(center,{radius:innerRadius,color:'#ffffff',weight:2,opacity:.95,fill:false,interactive:false}).addTo(layer);
@@ -1077,8 +1085,7 @@
     const westOuter=rxCheckSurroundingDestination(center,outerRadius,270);
     const axisSegments=[[southInner,southOuter],[northInner,northOuter],[westInner,westOuter],[eastInner,eastOuter]];
     for(const segment of axisSegments){
-      L.polyline(segment,{color:'#102b3a',weight:5,opacity:.75,interactive:false,lineCap:'butt'}).addTo(layer);
-      L.polyline(segment,{color:'#8fe3f0',weight:2,opacity:.98,dashArray:'8 6',interactive:false,lineCap:'butt'}).addTo(layer);
+      L.polyline(segment,{color:'#6ccfe2',weight:2,opacity:.95,interactive:false,lineCap:'butt'}).addTo(layer);
     }
 
     const labels=['NE','SE','SW','NW'];
@@ -1091,7 +1098,7 @@
     });
 
     layer.addTo(map);
-    state.rxCheckSurrounding={overlay:{layer,center,innerRadius,outerRadius,quadrantLabels,closeButton:null}};
+    state.rxCheckSurrounding={overlay:{layer,center,innerRadius,outerRadius,quadrantLabels,closeButton:null,dimElement}};
     rxCheckSurroundingRenderCloseButton();
     return true;
   }
@@ -1608,7 +1615,7 @@
     const row=(title,value,density)=>`<div class="rx-subject-metric-row"><span>${title}</span><strong>${fmtInt(value)} / ${density.toFixed(1)}</strong></div>`;
     grid.className='rx-site-analysis-detail-grid rx-subject-metrics-grid';
     grid.innerHTML=`
-      <div class="rx-subject-metric-header"><span>Measure</span><span>VALUE / DENSITY</span></div>
+      <div class="rx-subject-metric-header"><span>Measure</span><span>COUNT / DENSITY</span></div>
       ${row('Retail',q.retail,q.retailDensity)}
       ${row('Food / Leisure',q.food,q.foodDensity)}
       ${row('Health / Serv',q.health,q.healthDensity)}
@@ -1616,7 +1623,7 @@
       ${row('Competitor',q.competitor,q.competitorDensity)}
       <div class="rx-subject-metric-row rx-subject-metric-total"><span>TOTAL</span><strong>${fmtInt(q.total)} / ${q.density.toFixed(1)}</strong></div>`;
     const radiusLabel=el('rxSiteAnalysisDetailSubtitle');
-    if(radiusLabel)radiusLabel.textContent=`${radiusKm.toFixed(2)} km radius • value / density per km²`;
+    if(radiusLabel)radiusLabel.textContent=`${radiusKm.toFixed(2)} km radius • count / density per km²`;
   }
 
   async function rxSiteAnalyzeSubjectCircle(){
