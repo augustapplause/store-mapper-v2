@@ -1034,6 +1034,7 @@
     const overlay=state.rxCheckSurrounding?.overlay;
     if(overlay?.annotationZoomHandler)map.off('zoomend',overlay.annotationZoomHandler);
     if(overlay?.closeButton?.parentNode)overlay.closeButton.parentNode.removeChild(overlay.closeButton);
+    if(overlay?.dimRedraw)map.off('move zoom resize',overlay.dimRedraw);
     if(overlay?.dimElement?.parentNode)overlay.dimElement.parentNode.removeChild(overlay.dimElement);
     if(overlay?.layer && map.hasLayer(overlay.layer))map.removeLayer(overlay.layer);
     state.rxCheckSurrounding={overlay:null};
@@ -1065,6 +1066,7 @@
     const outerRadius=Math.max(innerRadius,requestedOuterKm*1000);
     const layer=L.layerGroup();
     let dimElement=null;
+    let dimRedraw=null;
     const dimPane=map.getPane('rxSurroundingDimPane')||map.createPane('rxSurroundingDimPane');
     const analysisPane=map.getPane('rxSurroundingAnalysisPane')||map.createPane('rxSurroundingAnalysisPane');
     const annotationPane=map.getPane('rxSurroundingAnnotationPane')||map.createPane('rxSurroundingAnnotationPane');
@@ -1074,9 +1076,27 @@
     dimPane.style.pointerEvents='none';
     analysisPane.style.pointerEvents='none';
     annotationPane.style.pointerEvents='none';
-    dimElement=document.createElement('div');
-    dimElement.className='rx-surrounding-map-dim';
+
+    // Mirror the proven Analyze 4 km dimming architecture: a real, map-sized SVG
+    // in a high-z analysis pane, with a full-size black rectangle behind the
+    // surrounding geometry and annotations.
+    dimElement=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    dimElement.classList.add('rx-surrounding-map-dim');
+    dimElement.setAttribute('aria-hidden','true');
+    dimElement.style.pointerEvents='none';
+    dimRedraw=()=>{
+      const w=Math.max(1,map.getSize().x);
+      const h=Math.max(1,map.getSize().y);
+      const origin=map.containerPointToLayerPoint([0,0]);
+      dimElement.setAttribute('width',String(w));
+      dimElement.setAttribute('height',String(h));
+      dimElement.setAttribute('viewBox',`0 0 ${w} ${h}`);
+      L.DomUtil.setPosition(dimElement,origin);
+      dimElement.innerHTML=`<rect x="0" y="0" width="${w}" height="${h}" fill="rgba(0,0,0,0.15)" pointer-events="none" />`;
+    };
     dimPane.appendChild(dimElement);
+    map.on('move zoom resize',dimRedraw);
+    dimRedraw();
 
     const analysisPaneName='rxSurroundingAnalysisPane';
     L.circle(center,{pane:analysisPaneName,radius:outerRadius,color:'#d33e46',weight:2,opacity:1,fillColor:'#d33e46',fillOpacity:.018,interactive:false}).addTo(layer);
@@ -1105,7 +1125,7 @@
     });
 
     layer.addTo(map);
-    state.rxCheckSurrounding={overlay:{layer,center,innerRadius,outerRadius,quadrantLabels,closeButton:null,dimElement}};
+    state.rxCheckSurrounding={overlay:{layer,center,innerRadius,outerRadius,quadrantLabels,closeButton:null,dimElement,dimRedraw}};
     rxCheckSurroundingRenderCloseButton();
     return true;
   }

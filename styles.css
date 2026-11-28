@@ -1509,7 +1509,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .rx-clear-surrounding-button:hover:not(:disabled){background:linear-gradient(#84929c,#64757f)!important}
 .rx-check-surrounding-button:hover{background:linear-gradient(#66849a,#49667b)!important}
 .rx-check-surrounding-status{margin-top:0}
-.rx-surrounding-map-dim{position:absolute;inset:0;background:rgba(0,0,0,.15);pointer-events:none;}
+.rx-surrounding-map-dim{position:absolute;pointer-events:none;overflow:visible;}
 .rx-surrounding-label{background:rgba(8,18,28,.86);border:1px solid rgba(120,220,255,.72);border-radius:5px;color:#b9f1ff;font-family:Georgia,"Times New Roman",serif;font-size:11px;font-weight:300;letter-spacing:.08em;line-height:1;padding:5px 7px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.24);text-transform:uppercase}
 
 .rx-quadrant-card-wrap,.rx-surrounding-title-wrap{pointer-events:none!important;background:transparent!important;border:0!important;box-shadow:none!important;}
