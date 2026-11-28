@@ -1,4 +1,4 @@
-/* Store Explorer - v1.354
+/* Store Explorer - v1.355
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -1066,14 +1066,21 @@
     const layer=L.layerGroup();
     let dimElement=null;
     const dimPane=map.getPane('rxSurroundingDimPane')||map.createPane('rxSurroundingDimPane');
-    dimPane.style.zIndex='390';
+    const analysisPane=map.getPane('rxSurroundingAnalysisPane')||map.createPane('rxSurroundingAnalysisPane');
+    const annotationPane=map.getPane('rxSurroundingAnnotationPane')||map.createPane('rxSurroundingAnnotationPane');
+    dimPane.style.zIndex='640';
+    analysisPane.style.zIndex='650';
+    annotationPane.style.zIndex='660';
     dimPane.style.pointerEvents='none';
+    analysisPane.style.pointerEvents='none';
+    annotationPane.style.pointerEvents='none';
     dimElement=document.createElement('div');
     dimElement.className='rx-surrounding-map-dim';
     dimPane.appendChild(dimElement);
 
-    L.circle(center,{radius:outerRadius,color:'#d33e46',weight:2,opacity:1,fillColor:'#d33e46',fillOpacity:.018,interactive:false}).addTo(layer);
-    L.circle(center,{radius:innerRadius,color:'#ffffff',weight:2,opacity:.95,fill:false,interactive:false}).addTo(layer);
+    const analysisPaneName='rxSurroundingAnalysisPane';
+    L.circle(center,{pane:analysisPaneName,radius:outerRadius,color:'#d33e46',weight:2,opacity:1,fillColor:'#d33e46',fillOpacity:.018,interactive:false}).addTo(layer);
+    L.circle(center,{pane:analysisPaneName,radius:innerRadius,color:'#ffffff',weight:2,opacity:.95,fill:false,interactive:false}).addTo(layer);
 
     const northInner=rxCheckSurroundingDestination(center,innerRadius,0);
     const northOuter=rxCheckSurroundingDestination(center,outerRadius,0);
@@ -1085,7 +1092,7 @@
     const westOuter=rxCheckSurroundingDestination(center,outerRadius,270);
     const axisSegments=[[southInner,southOuter],[northInner,northOuter],[westInner,westOuter],[eastInner,eastOuter]];
     for(const segment of axisSegments){
-      L.polyline(segment,{color:'#d33e46',weight:2,opacity:1,interactive:false,lineCap:'butt'}).addTo(layer);
+      L.polyline(segment,{pane:analysisPaneName,color:'#d33e46',weight:2,opacity:1,interactive:false,lineCap:'butt'}).addTo(layer);
     }
 
     const labels=['NE','SE','SW','NW'];
@@ -1093,7 +1100,7 @@
     const quadrantLabels=[];
     offsets.forEach((bearing,i)=>{
       const point=rxCheckSurroundingDestination(center,outerRadius*.72,bearing);
-      const marker=L.marker(point,{icon:L.divIcon({className:'rx-surrounding-label-wrap',html:`<div class="rx-surrounding-label">${labels[i]}</div>`,iconSize:[54,30],iconAnchor:[27,15]}),interactive:false,zIndexOffset:1200}).addTo(layer);
+      const marker=L.marker(point,{icon:L.divIcon({className:'rx-surrounding-label-wrap',pane:'rxSurroundingAnnotationPane',html:`<div class="rx-surrounding-label">${labels[i]}</div>`,iconSize:[54,30],iconAnchor:[27,15]}),interactive:false,zIndexOffset:1200}).addTo(layer);
       quadrantLabels.push(marker);
     });
 
