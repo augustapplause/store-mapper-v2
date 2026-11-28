@@ -1,4 +1,4 @@
-/* Store Explorer - v1.351
+/* Store Explorer - v1.353
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -1072,7 +1072,7 @@
     dimElement.className='rx-surrounding-map-dim';
     dimPane.appendChild(dimElement);
 
-    L.circle(center,{radius:outerRadius,color:'#6ccfe2',weight:2,opacity:.95,fillColor:'#4bb6cc',fillOpacity:.035,interactive:false}).addTo(layer);
+    L.circle(center,{radius:outerRadius,color:'#d33e46',weight:2,opacity:1,fillColor:'#d33e46',fillOpacity:.018,interactive:false}).addTo(layer);
     L.circle(center,{radius:innerRadius,color:'#ffffff',weight:2,opacity:.95,fill:false,interactive:false}).addTo(layer);
 
     const northInner=rxCheckSurroundingDestination(center,innerRadius,0);
@@ -1085,7 +1085,7 @@
     const westOuter=rxCheckSurroundingDestination(center,outerRadius,270);
     const axisSegments=[[southInner,southOuter],[northInner,northOuter],[westInner,westOuter],[eastInner,eastOuter]];
     for(const segment of axisSegments){
-      L.polyline(segment,{color:'#6ccfe2',weight:2,opacity:.95,interactive:false,lineCap:'butt'}).addTo(layer);
+      L.polyline(segment,{color:'#d33e46',weight:2,opacity:1,interactive:false,lineCap:'butt'}).addTo(layer);
     }
 
     const labels=['NE','SE','SW','NW'];
