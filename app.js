@@ -121,7 +121,7 @@
   const state = {
     rows: [], headers: [], types: {}, columns: {}, fileName: null,
     primaryTabs: [], popupTabConfigs: [], popupTabDrafts: [], popupTabSelected: {tab:0,r:0,c:0}, popupTabSelectionAnchor: {tab:0,r:0,c:0},
-    subjects: [], groups: [], distributionSubject: null, distributionBinKey: null, distributionSubject2: null, distributionBinKey2: null, distributionDialogTarget: 1, filters: [], filterDraft: [], filterValuePickerIndex: null, selectedStoreColumns: [], popupConfig: [], popupConfigDraft: [], popupHeader: null, popupHeaderDraft: null, popupCensusCache: new Map(), filterCensusCache: new WeakMap(), popupQuartileDistributionCache: new Map(), populationCalcStatusDepth: 0, populationCalcStatusFrame: 0, popupRenderToken: 0, popupTickerMetrics: [], popupTickerDraft: [], popupTickerPlaying:true, popupTickerIndex:0, popupTickerTimer:null, popupQuartileValues:{} , subjectVirtualCache:new WeakMap(), subjectDistributionPopup:null, subjectDistributionAnchor:null, subjectDistributionBuckets:6, subjectDistributionIndex:null,
+    subjects: [], groups: [], distributionSubject: null, distributionBinKey: null, distributionSubject2: null, distributionBinKey2: null, distributionDialogTarget: 1, filters: [], filterDraft: [], filterValuePickerIndex: null, selectedStoreColumns: [], popupConfig: [], popupConfigDraft: [], popupHeader: null, popupHeaderDraft: null, popupCensusCache: new Map(), filterCensusCache: new WeakMap(), popupQuartileDistributionCache: new Map(), populationCalcStatusDepth: 0, populationCalcStatusFrame: 0, popupRenderToken: 0, popupTickerMetrics: [], popupTickerDraft: [], popupTickerPlaying:true, popupTickerIndex:0, popupTickerTimer:null, popupQuartileValues:{} , subjectVirtualCache:new WeakMap(), subjectDistributionPopup:null, subjectDistributionAnchor:null, subjectDistributionBuckets:6, subjectDistributionIndex:null, subjectDistributionWindow:{x:null,y:null,width:null,height:null}, subjectDistributionPointer:{mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0},
     selection: {type:'national', name:'Canada', feature:null, provinceCode:null, radius:null},
     activeGeographicCentre: null,
     censusScope: {type:'viewport', code:null, name:null, generation:0, reason:'initial'},
@@ -3042,20 +3042,53 @@
     layer.appendChild(card);
     document.body.appendChild(layer);
     layer.addEventListener('click',e=>{if(e.target===layer)closeSubjectDistribution();});
+    card.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
+    card.addEventListener('pointermove',subjectDistributionPointerMove,{passive:false});
+    card.addEventListener('pointerup',subjectDistributionPointerUp,{passive:false});
+    card.addEventListener('pointercancel',subjectDistributionPointerUp,{passive:false});
+    card.addEventListener('lostpointercapture',subjectDistributionPointerUp,{passive:false});
+    window.addEventListener('resize',()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card,true);},{passive:true});
     state.subjectDistributionPopup={layer,card};
     return state.subjectDistributionPopup;
   }
-  function positionSubjectDistributionPopup(card){
+  function clampSubjectDistributionWindow(rect){
+    const minWidth=Math.min(280,Math.max(220,window.innerWidth-24));
+    const minHeight=Math.min(220,Math.max(160,window.innerHeight-24));
+    const maxWidth=Math.max(minWidth,window.innerWidth-20);
+    const maxHeight=Math.max(minHeight,window.innerHeight-20);
+    const width=Math.max(minWidth,Math.min(maxWidth,Number(rect.width)||0));
+    const height=Math.max(minHeight,Math.min(maxHeight,Number(rect.height)||0));
+    const maxLeft=Math.max(10,window.innerWidth-width-10);
+    const maxTop=Math.max(10,window.innerHeight-height-10);
+    return {left:Math.max(10,Math.min(maxLeft,Number(rect.left)||10)),top:Math.max(10,Math.min(maxTop,Number(rect.top)||10)),width,height};
+  }
+  function applySubjectDistributionWindow(rect){
+    const popup=state.subjectDistributionPopup;if(!popup?.card)return;
+    const clamped=clampSubjectDistributionWindow(rect);
+    popup.card.style.width=`${Math.round(clamped.width)}px`;
+    popup.card.style.height=`${Math.round(clamped.height)}px`;
+    popup.card.style.left=`${Math.round(clamped.left)}px`;
+    popup.card.style.top=`${Math.round(clamped.top)}px`;
+    popup.card.style.maxWidth='none';
+    state.subjectDistributionWindow={x:clamped.left,y:clamped.top,width:clamped.width,height:clamped.height};
+  }
+  function positionSubjectDistributionPopup(card,preserveWindow=false){
     const popup=state.subjectDistributionPopup;if(!popup||!card)return;
     const layer=popup.layer;
     layer.classList.add('open');
     layer.setAttribute('aria-hidden','false');
+    if(preserveWindow && Number.isFinite(state.subjectDistributionWindow.x) && Number.isFinite(state.subjectDistributionWindow.y) && Number.isFinite(state.subjectDistributionWindow.width) && Number.isFinite(state.subjectDistributionWindow.height)){
+      applySubjectDistributionWindow({left:state.subjectDistributionWindow.x,top:state.subjectDistributionWindow.y,width:state.subjectDistributionWindow.width,height:state.subjectDistributionWindow.height});
+      return;
+    }
     const subjectBox=document.querySelector('.right-panel .subject-box');
     const rightPanel=document.querySelector('.right-panel');
     const boxRect=subjectBox?.getBoundingClientRect();
     const panelRect=rightPanel?.getBoundingClientRect();
     const cardW=Math.min(390,Math.max(300,window.innerWidth-40));
     card.style.width=`${cardW}px`;
+    card.style.height='auto';
+    card.style.maxWidth='calc(100vw - 20px)';
     const rect=card.getBoundingClientRect();
     const panelLeft=Number.isFinite(panelRect?.left)?panelRect.left:(boxRect?.left??window.innerWidth);
     const subjectTop=Number.isFinite(boxRect?.top)?boxRect.top:90;
@@ -3065,8 +3098,42 @@
     let top=subjectTop;
     if(top+rect.height>window.innerHeight-10)top=Math.max(10,window.innerHeight-rect.height-10);
     if(top<10)top=10;
-    card.style.left=`${Math.round(left)}px`;
-    card.style.top=`${Math.round(top)}px`;
+    state.subjectDistributionWindow={x:left,y:top,width:rect.width,height:rect.height};
+    applySubjectDistributionWindow({left,top,width:rect.width,height:rect.height});
+  }
+  function subjectDistributionPointerDown(e){
+    const popup=state.subjectDistributionPopup;
+    const card=popup?.card;if(!card||e.button!==0)return;
+    const handle=e.target.closest('.subject-dist-resize-handle');
+    const head=e.target.closest('.subject-dist-popup-head');
+    if(!handle && !head)return;
+    if(!handle && e.target.closest('button,input,select,a'))return;
+    const r=card.getBoundingClientRect();
+    state.subjectDistributionPointer={mode:handle?'resize':'drag',pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,startLeft:r.left,startTop:r.top,startWidth:r.width,startHeight:r.height};
+    try{card.setPointerCapture(e.pointerId);}catch{}
+    e.preventDefault();e.stopPropagation();
+  }
+  function subjectDistributionPointerMove(e){
+    const p=state.subjectDistributionPointer;if(!p.mode||p.pointerId!==e.pointerId)return;
+    if(p.mode==='drag')applySubjectDistributionWindow({left:p.startLeft+(e.clientX-p.startX),top:p.startTop+(e.clientY-p.startY),width:p.startWidth,height:p.startHeight});
+    else applySubjectDistributionWindow({left:p.startLeft,top:p.startTop,width:p.startWidth+(e.clientX-p.startX),height:p.startHeight+(e.clientY-p.startY)});
+    e.preventDefault();e.stopPropagation();
+  }
+  function subjectDistributionPointerUp(e){
+    const p=state.subjectDistributionPointer;if(!p.mode)return;
+    if(Number.isFinite(e.pointerId)&&p.pointerId!==e.pointerId)return;
+    state.subjectDistributionPointer={mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0};
+    e.preventDefault();e.stopPropagation();
+  }
+  function ensureSubjectDistributionResizeHandle(card){
+    if(!card)return;
+    let handle=card.querySelector('.subject-dist-resize-handle');
+    if(handle)return;
+    handle=document.createElement('div');
+    handle.className='subject-dist-resize-handle';
+    handle.setAttribute('aria-label','Resize distribution window');
+    handle.setAttribute('role','presentation');
+    card.appendChild(handle);
   }
   const SUBJECT_TABLE_ROWS_DEFAULT=11;
   const SUBJECT_TABLE_COLS_DEFAULT=3;
@@ -3230,6 +3297,7 @@
       }).join('');
       popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${scopeCount.toLocaleString()} stores</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-chart" aria-label="Distribution histogram for ${title}">${bars}</div><div class="subject-dist-popup-foot">${data.points.length.toLocaleString()} numeric observations · ${state.subjectDistributionBuckets} buckets</div>`;
     }
+    ensureSubjectDistributionResizeHandle(popup.card);
     popup.card.querySelectorAll('.subject-dist-bucket-btn').forEach(btn=>btn.addEventListener('click',()=>{
       state.subjectDistributionBuckets=Math.max(4,Math.min(20,state.subjectDistributionBuckets+(Number(btn.dataset.bucketDelta)||0)));
       openSubjectDistribution(state.subjectDistributionIndex);
