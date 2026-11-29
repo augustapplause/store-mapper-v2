@@ -3075,6 +3075,7 @@
     popup.card.style.maxWidth='none';
     state.subjectDistributionWindow={x:clamped.left,y:clamped.top,width:clamped.width,height:clamped.height};
   }
+  const SUBJECT_DIST_DEFAULT_HEIGHT=270;
   function positionSubjectDistributionPopup(card,preserveWindow=false){
     const popup=state.subjectDistributionPopup;if(!popup||!card)return;
     const layer=popup.layer;
@@ -3090,7 +3091,7 @@
     const panelRect=rightPanel?.getBoundingClientRect();
     const cardW=Math.min(390,Math.max(300,window.innerWidth-40));
     card.style.width=`${cardW}px`;
-    card.style.height='auto';
+    card.style.height=`${SUBJECT_DIST_DEFAULT_HEIGHT}px`;
     card.style.maxWidth='calc(100vw - 20px)';
     const rect=card.getBoundingClientRect();
     const panelLeft=Number.isFinite(panelRect?.left)?panelRect.left:(boxRect?.left??window.innerWidth);
@@ -3277,8 +3278,9 @@
     if(next){sel.key=next.key;sel.min=next.min;sel.max=next.max;sel.last=!!next.last;}
     else state.subjectDistributionSelection=null;
   }
-  function openSubjectDistribution(rowIndex){
+  function openSubjectDistribution(rowIndex,preserveWindow=false){
     state.subjectDistributionIndex=rowIndex;
+    if(!preserveWindow) state.subjectDistributionWindow={x:null,y:null,width:null,height:null};
     if(state.subjectDistributionSelection && state.subjectDistributionSelection.rowIndex!==rowIndex) state.subjectDistributionSelection=null;
     const metric=getSubjectRowForDistribution(rowIndex);
     if(!metric)return;
@@ -3303,7 +3305,7 @@
     ensureSubjectDistributionResizeHandle(popup.card);
     popup.card.querySelectorAll('.subject-dist-bucket-btn').forEach(btn=>btn.addEventListener('click',()=>{
       state.subjectDistributionBuckets=Math.max(4,Math.min(20,state.subjectDistributionBuckets+(Number(btn.dataset.bucketDelta)||0)));
-      openSubjectDistribution(state.subjectDistributionIndex);
+      openSubjectDistribution(state.subjectDistributionIndex,true);
     }));
     popup.card.querySelectorAll('.subject-dist-bar-row').forEach(btn=>btn.addEventListener('click',()=>{
       const metricNow=getSubjectRowForDistribution(state.subjectDistributionIndex);
@@ -3317,7 +3319,7 @@
       state.subjectDistributionSelection=same?null:{rowIndex:state.subjectDistributionIndex,key:bin.key,min:bin.min,max:bin.max,last:!!bin.last};
       if(!same){state.selectedGroupKey=null;state.selectedStoreRow=null;state.distributionBinKey=null;state.distributionBinKey2=null;}
       updateGroups();updateDistribution();updateSelectedStoresList();refreshMarkerStyles();
-      openSubjectDistribution(state.subjectDistributionIndex);
+      openSubjectDistribution(state.subjectDistributionIndex,true);
     }));
     popup.card.querySelector('.subject-dist-popup-close')?.addEventListener('click',closeSubjectDistribution);
     positionSubjectDistributionPopup(popup.card,true);
@@ -3330,7 +3332,7 @@
     const popup=state.subjectDistributionPopup;if(!popup)return;
     popup.layer.classList.remove('open');
     popup.layer.setAttribute('aria-hidden','true');
-    state.subjectDistributionAnchor=null;state.subjectDistributionIndex=null;state.subjectDistributionSelection=null;
+    state.subjectDistributionAnchor=null;state.subjectDistributionIndex=null;state.subjectDistributionSelection=null;state.subjectDistributionWindow={x:null,y:null,width:null,height:null};
   }
   function renderSubjectTableOutput(){const box=el('subjectsSummary');if(!box)return;const t=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState());if(!state.rows.length){box.innerHTML='<div class="empty-message">Select a workbook, then configure Subjects.</div>';return;}if(!t.cells.some(row=>row.some(c=>String(c.content||'').trim()))){box.innerHTML='<div class="empty-message">No Subjects configured.</div>';return;}let html='<table class="subject-table"><tbody>';for(let r=0;r<t.rows;r++){html+='<tr>';for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);let display=subjectTableCellDisplay(cell,state.selectedRows||[]);if(c===0&&r>0&&String(cell.content||'').trim())html+=`<td><button type="button" class="subject-name subject-name-button" data-subject-row="${r}">${esc(display)}</button></td>`;else html+=`<td>${esc(display)}</td>`;}html+='</tr>';}html+='</tbody></table>';box.innerHTML=html;box.querySelectorAll('.subject-name-button').forEach(btn=>btn.addEventListener('click',()=>{state.subjectDistributionAnchor=btn;openSubjectDistribution(Number(btn.dataset.subjectRow));}));}
   async function updateSubjects(){renderSubjectTableOutput();const formulas=subjectTableToMetrics(state.subjectTable||ensureSubjectTableState()).map(m=>m.formula);const rows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(subjectVirtualNames().some(n=>formulas.some(f=>subjectFormulaVirtualOperands(f).includes(n)))&&rows.length){await ensureSubjectVirtualValues(rows,formulas);if(rows===state.selectedRows)renderSubjectTableOutput();}}
