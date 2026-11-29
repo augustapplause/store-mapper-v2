@@ -1173,6 +1173,21 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-amenity-detail-row em{flex:0 0 auto;font-style:normal;color:#777;font-size:9px;text-transform:none;}
 .popup-amenity-detail-empty{font-size:11px;padding:8px;color:#555;}
 .popup-amenity-detail-help{flex:0 0 auto;padding:5px 8px;border-top:1px solid #ddd;background:#fafafa;color:#555;font-size:9px;line-height:13px;}
+.estimated-potential-box{margin-top:10px;border:1px solid #d6c77a;border-radius:10px;background:#fff9d9;padding:10px 11px;box-sizing:border-box;}
+.estimated-potential-title{font-size:13px;font-weight:800;color:#4a4300;margin-bottom:7px;}
+.estimated-potential-table{display:flex;flex-direction:column;gap:0;border-top:1px solid #e4dca5;}
+.estimated-potential-row{display:grid;grid-template-columns:minmax(92px,1fr) 70px 145px 92px;column-gap:8px;align-items:center;min-height:34px;border-bottom:1px solid #eee7bf;font-size:11px;color:#1c2530;}
+.estimated-potential-row:last-child{border-bottom:0;}
+.estimated-potential-head{min-height:25px;font-size:10px;color:#776f35;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+.estimated-potential-row>span:first-child{font-weight:600;}
+.estimated-potential-row>strong{text-align:right;font-variant-numeric:tabular-nums;}
+.estimated-potential-input{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:10px;color:#6a6646;white-space:nowrap;}
+.estimated-potential-input input{width:62px;height:28px;box-sizing:border-box;border:1px solid #c7bd72;border-radius:6px;background:#fff;color:#111;padding:4px 6px;text-align:right;font:inherit;font-size:12px;font-weight:600;}
+.estimated-potential-currency{display:flex;align-items:center;gap:0;}
+.estimated-potential-currency>span{height:28px;display:flex;align-items:center;padding:0 4px;border:1px solid #c7bd72;border-right:0;border-radius:6px 0 0 6px;background:#fdfcf0;color:#6a6646;font-weight:700;}
+.estimated-potential-currency input{border-radius:0 6px 6px 0;}
+.estimated-potential-total{font-weight:800;border-top:1px solid #d7cb7c;}
+.estimated-potential-total>strong{font-size:12px;}
 .census-amenity-profile{margin-top:9px;padding-top:7px;border-top:1px solid #dfe5e9;color:#111;}
 .census-amenity-title{font-size:11px;font-weight:700;line-height:16px;margin-bottom:3px;}
 .census-amenity-grid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;column-gap:10px;row-gap:2px;font-size:12px;line-height:16px;}

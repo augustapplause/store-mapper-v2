@@ -1,4 +1,4 @@
-/* Store Explorer - v1.362
+/* Store Explorer - v1.367
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -55,6 +55,8 @@
 
   const HELP_STORAGE_KEY='storeExplorer.help.v1';
   const SUBJECT_STORAGE_KEY='storeExplorer.subjects.v1';
+  const ESTIMATED_POTENTIAL_STORAGE_KEY='storeExplorer.estimatedPotential.v1';
+  const ESTIMATED_POTENTIAL_DEFAULTS={rx65:120,rxUnder65:8,frontSpend:500};
   const HELP_DEFAULTS={
     'financial-file':'Start here: load Excel / CSV to populate store data.  Only first tab is read, header s/b one row, will be autodetected, must have at least "latitude", "longitude", "store profile number", "province", columns',
     'secondary-file':'Load a separate set of locations that remain independent of the primary store data and analysis.',
@@ -123,6 +125,7 @@
     primaryTabs: [], popupTabConfigs: [], popupTabDrafts: [], popupTabSelected: {tab:0,r:0,c:0}, popupTabSelectionAnchor: {tab:0,r:0,c:0},
     subjects: [], groups: [], distributionSubject: null, distributionBinKey: null, distributionSubject2: null, distributionBinKey2: null, distributionDialogTarget: 1, filters: [], filterDraft: [], filterValuePickerIndex: null, selectedStoreColumns: [], popupConfig: [], popupConfigDraft: [], popupHeader: null, popupHeaderDraft: null, popupCensusCache: new Map(), filterCensusCache: new WeakMap(), popupQuartileDistributionCache: new Map(), populationCalcStatusDepth: 0, populationCalcStatusFrame: 0, popupRenderToken: 0, popupTickerMetrics: [], popupTickerDraft: [], popupTickerPlaying:true, popupTickerIndex:0, popupTickerTimer:null, popupQuartileValues:{} , subjectVirtualCache:new WeakMap(), subjectDistributionPopup:null, subjectDistributionAnchor:null, subjectDistributionBuckets:6, subjectDistributionIndex:null, subjectDistributionWindow:{x:null,y:null,width:null,height:null}, subjectDistributionPointer:{mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0},
     selection: {type:'national', name:'Canada', feature:null, provinceCode:null, radius:null},
+    censusTotalPopulation:null, censusPopulation65Plus:null,
     activeGeographicCentre: null,
     censusScope: {type:'viewport', code:null, name:null, generation:0, reason:'initial'},
     markerColor: '#d34c4c',
@@ -4924,9 +4927,62 @@
     resetCensusAmenitySummary(); if(!censusShapeType())return; const gen=state.censusScopeGeneration; calculateCensusAmenityProfile(result).then(p=>{if(gen!==state.censusScopeGeneration||!p)return; const title=el('censusAmenityTitle'); if(title) title.textContent=`${fmtInt(p.total)} amenities within drawn shape`; for(const [id,key] of [['censusAmenityRetail','retail'],['censusAmenityFood','food'],['censusAmenityHealth','health'],['censusAmenityCommunity','community']]){const n=el(id);if(n)n.textContent=fmtInt(p[key]);}}).catch(()=>{});
   }
 
+  function loadEstimatedPotentialConfig(){
+    const fallback={...ESTIMATED_POTENTIAL_DEFAULTS};
+    try{
+      const raw=localStorage.getItem(ESTIMATED_POTENTIAL_STORAGE_KEY);
+      if(!raw)return fallback;
+      const parsed=JSON.parse(raw);
+      return {
+        rx65:Number.isFinite(Number(parsed.rx65))?Math.max(0,Number(parsed.rx65)):fallback.rx65,
+        rxUnder65:Number.isFinite(Number(parsed.rxUnder65))?Math.max(0,Number(parsed.rxUnder65)):fallback.rxUnder65,
+        frontSpend:Number.isFinite(Number(parsed.frontSpend))?Math.max(0,Number(parsed.frontSpend)):fallback.frontSpend
+      };
+    }catch(_){return fallback;}
+  }
+  function saveEstimatedPotentialConfig(){
+    try{
+      const value={
+        rx65:Math.max(0,Number(el('potentialRx65')?.value)||0),
+        rxUnder65:Math.max(0,Number(el('potentialRxUnder65')?.value)||0),
+        frontSpend:Math.max(0,Number(el('potentialFrontSpend')?.value)||0)
+      };
+      localStorage.setItem(ESTIMATED_POTENTIAL_STORAGE_KEY,JSON.stringify(value));
+    }catch(_){}
+  }
+  function updateEstimatedPotential(){
+    const total=Number.isFinite(state.censusTotalPopulation)?state.censusTotalPopulation:null;
+    const seniors=Number.isFinite(state.censusPopulation65Plus)?state.censusPopulation65Plus:null;
+    const under65=(total!==null&&seniors!==null)?Math.max(0,total-seniors):null;
+    const rx65=Math.max(0,Number(el('potentialRx65')?.value)||0);
+    const rxUnder65=Math.max(0,Number(el('potentialRxUnder65')?.value)||0);
+    const frontSpend=Math.max(0,Number(el('potentialFrontSpend')?.value)||0);
+    const set=(id,value)=>{const n=el(id);if(n)n.textContent=value===null?'—':fmtInt(value);};
+    set('potentialPop65',seniors);
+    set('potentialPopUnder65',under65);
+    set('potentialPopTotal',total);
+    set('potentialRx65Result',seniors===null?null:seniors*rx65);
+    set('potentialRxUnder65Result',under65===null?null:under65*rxUnder65);
+    set('potentialRxTotalResult',(seniors===null||under65===null)?null:(seniors*rx65)+(under65*rxUnder65));
+    const spendResult=total===null?null:total*frontSpend;
+    const spendNode=el('potentialFrontSpendResult');
+    if(spendNode)spendNode.textContent=spendResult===null?'—':`$${fmtInt(spendResult)}`;
+  }
+  function initEstimatedPotential(){
+    const saved=loadEstimatedPotentialConfig();
+    const set=(id,value)=>{const n=el(id);if(n)n.value=String(value);};
+    set('potentialRx65',saved.rx65);set('potentialRxUnder65',saved.rxUnder65);set('potentialFrontSpend',saved.frontSpend);
+    ['potentialRx65','potentialRxUnder65','potentialFrontSpend'].forEach(id=>{
+      el(id)?.addEventListener('input',()=>{saveEstimatedPotentialConfig();updateEstimatedPotential();});
+      el(id)?.addEventListener('change',()=>{saveEstimatedPotentialConfig();updateEstimatedPotential();});
+    });
+    updateEstimatedPotential();
+  }
+
   function updateCensusPopulationSummary(aggregate) {
     const totals = aggregate || {totalPopulation:0,population65Plus:0,population40Plus:0,visibleMinorityPopulation:0,totalHouseholds:0,incomeWeighted:0};
     state.censusTotalPopulation = Number.isFinite(totals.totalPopulation) ? totals.totalPopulation : null;
+    state.censusPopulation65Plus = Number.isFinite(totals.population65Plus) ? totals.population65Plus : null;
     el('censusPopulation').textContent = fmtInt(totals.totalPopulation);
     el('censusSeniors').innerHTML = censusValueWithShare(totals.population65Plus, totals.totalPopulation);
     el('censusForty').innerHTML = censusValueWithShare(totals.population40Plus, totals.totalPopulation);
@@ -4934,17 +4990,20 @@
     const storeCount = Number(el('kpiStores')?.textContent?.replace(/,/g,'').trim()) || 0;
     el('censusPopPerStore').textContent = censusGeoScopeType() ? '—' : (storeCount > 0 ? fmtInt(Math.round(totals.totalPopulation / storeCount)) : '—');
     el('censusHouseholdIncome').textContent = totals.totalHouseholds > 0 ? `$${fmtInt(Math.round(totals.incomeWeighted / totals.totalHouseholds))}` : '—';
+    updateEstimatedPotential();
     updateKpis();
   }
   function resetCensusPopulationSummary() {
     resetCensusAmenitySummary();
     state.censusTotalPopulation = null;
+    state.censusPopulation65Plus = null;
     el('censusPopulation').textContent = '—';
     el('censusSeniors').textContent = '—';
     el('censusForty').textContent = '—';
     el('censusVisibleMinority').textContent = '—';
     el('censusPopPerStore').textContent = '—';
     el('censusHouseholdIncome').textContent = '—';
+    updateEstimatedPotential();
     el('kpiSalesPerPopulation').textContent = '—';
   }
 
@@ -6634,6 +6693,7 @@
 
   el('leftPanelToggle').addEventListener('click',()=>setLeftPanelCollapsed(!state.leftPanelCollapsed));
   wireCensusAmenityCategoryButtons();
+  initEstimatedPotential();
   rxCheckSurroundingWire();
   el('censusThreshold').addEventListener('change',()=>{state.filterCensusCache=new WeakMap();state.popupQuartileDistributionCache.clear();state.popupCensusCache.clear();scheduleCensusQuery(null,'threshold change');});
   el('censusDelay')?.addEventListener('change',()=>{ state.daDelayMs=getDaDelayMs(); });
