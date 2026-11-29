@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Store Explorer v1.367</title>
+  <title>Store Explorer v1.368</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
       <link rel="stylesheet" href="styles.css?v=1.367" />
 </head>
@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="header-main">
       <div class="header-copy">
-        <h1><span>Store Explorer <span class="version-badge">v1.367</span></span><span id="headerGeography" class="header-geography">Canada</span></h1>
+        <h1><span>Store Explorer <span class="version-badge">v1.368</span></span><span id="headerGeography" class="header-geography">Canada</span></h1>
         <div class="subtitle">Geographic store performance + census context <span id="headerCensusStatus" class="header-census-status hidden" aria-label="Census query shape active"><span id="headerCensusIcon" class="header-census-icon" aria-hidden="true"></span><span id="headerCensusShapeValue">—</span></span></div>
       </div>
       <div class="ticker-wrap" aria-label="Ticker metrics">
@@ -193,27 +193,28 @@
         </div>
         <div class="estimated-potential-box" id="estimatedPotentialBox">
           <div class="estimated-potential-title">Estimated Potential</div>
-          <div class="estimated-potential-table" role="table" aria-label="Estimated potential calculations">
-            <div class="estimated-potential-row estimated-potential-head" role="row">
-              <span>Base population</span><span>Value</span><span>Assumption</span><span>Result</span>
-            </div>
-            <div class="estimated-potential-row" role="row">
-              <span>Population 65+</span><strong id="potentialPop65">—</strong>
-              <label class="estimated-potential-input"><span>annual rx</span><input id="potentialRx65" type="number" min="0" step="1" value="120" inputmode="numeric" aria-label="Annual prescriptions for population 65 plus"></label>
-              <strong id="potentialRx65Result">—</strong>
-            </div>
-            <div class="estimated-potential-row" role="row">
-              <span>Population &lt;65</span><strong id="potentialPopUnder65">—</strong>
-              <label class="estimated-potential-input"><span>annual rx</span><input id="potentialRxUnder65" type="number" min="0" step="1" value="8" inputmode="numeric" aria-label="Annual prescriptions for population under 65"></label>
-              <strong id="potentialRxUnder65Result">—</strong>
-            </div>
-            <div class="estimated-potential-row estimated-potential-total" role="row">
-              <span>Total Rx potential</span><strong>—</strong><span>65+ + &lt;65</span><strong id="potentialRxTotalResult">—</strong>
-            </div>
-            <div class="estimated-potential-row" role="row">
-              <span>Total population</span><strong id="potentialPopTotal">—</strong>
-              <label class="estimated-potential-input"><span>annual front spend</span><span class="estimated-potential-currency"><span>$</span><input id="potentialFrontSpend" type="number" min="0" step="1" value="500" inputmode="decimal" aria-label="Annual front spend"></span></label>
-              <strong id="potentialFrontSpendResult">—</strong>
+          <div class="estimated-potential-scroll">
+            <div class="estimated-potential-table" role="table" aria-label="Estimated potential calculations">
+              <div class="estimated-potential-row" role="row">
+                <strong id="potentialPop65">—</strong><span class="estimated-potential-op">×</span>
+                <input id="potentialRx65" class="estimated-potential-value-input" type="number" min="0" step="1" value="120" inputmode="numeric" aria-label="Annual prescriptions for population 65 plus">
+                <span class="estimated-potential-op">=</span><strong id="potentialRx65Result">—</strong><span class="estimated-potential-label">rx count 65+</span>
+              </div>
+              <div class="estimated-potential-row" role="row">
+                <strong id="potentialPopUnder65">—</strong><span class="estimated-potential-op">×</span>
+                <input id="potentialRxUnder65" class="estimated-potential-value-input" type="number" min="0" step="1" value="8" inputmode="numeric" aria-label="Annual prescriptions for population under 65">
+                <span class="estimated-potential-op">=</span><strong id="potentialRxUnder65Result">—</strong><span class="estimated-potential-label">rx count &lt;65</span>
+              </div>
+              <div class="estimated-potential-spacer" aria-hidden="true"></div>
+              <div class="estimated-potential-row estimated-potential-total" role="row">
+                <span class="estimated-potential-total-label">Total</span><span></span><span></span>
+                <span class="estimated-potential-op">=</span><strong id="potentialRxTotalResult">—</strong><span class="estimated-potential-label">rx count</span>
+              </div>
+              <div class="estimated-potential-row" role="row">
+                <strong id="potentialPopTotal">—</strong><span class="estimated-potential-op">×</span>
+                <input id="potentialFrontSpend" class="estimated-potential-value-input" type="number" min="0" step="1" value="500" inputmode="decimal" aria-label="Annual front spend">
+                <span class="estimated-potential-op">=</span><strong id="potentialFrontSpendResult">—</strong><span class="estimated-potential-label">front spend</span>
+              </div>
             </div>
           </div>
         </div>
