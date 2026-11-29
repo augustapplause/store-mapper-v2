@@ -3317,10 +3317,10 @@
       openSubjectDistribution(state.subjectDistributionIndex);
     }));
     popup.card.querySelector('.subject-dist-popup-close')?.addEventListener('click',closeSubjectDistribution);
-    positionSubjectDistributionPopup(popup.card);
+    positionSubjectDistributionPopup(popup.card,true);
     popup.layer.classList.add('open');
     popup.layer.setAttribute('aria-hidden','false');
-    requestAnimationFrame(()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card);});
+    requestAnimationFrame(()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card,true);});
   }
   function subjectCellFormulaFragment(cell){const text=String(cell?.content||'').trim();if(!text)return '';return cell.type==='formula'?(text.length>22?`${text.slice(0,21)}…`:text):subjectTableCellDisplay(cell,state.selectedRows||[]);}
   function closeSubjectDistribution(){
