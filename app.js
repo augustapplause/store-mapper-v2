@@ -1,4 +1,4 @@
-/* Store Explorer - v1.358
+/* Store Explorer - v1.359
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -949,13 +949,6 @@
   }
   function renderSecondaryCanvas(){state.secondaryCanvasLayer?.redraw();}
   // ---------- RX COUNT SITE ANALYSIS (isolated add-on) ----------
-  const RX_SITE_AMENITY_RADIUS_KM=0.75;
-  const RX_SITE_ANALYSIS_MIN_MATCHES=10;
-  const RX_SITE_RED='#ef4444';
-  const RX_SITE_GREEN='#22a447';
-  const RX_SITE_NEUTRAL='#94a3b8';
-  const RX_SITE_PALE_RED='#fdecec';
-  const RX_SITE_PALE_GREEN='#eaf7ee';
 
   function rxSiteFormatCentreLabel(centre){
     if(!centre) return 'None — enter an address or draw a shape.';
@@ -966,15 +959,13 @@
   function rxSiteUpdateActiveCentreUi(){
     const centre=state.activeGeographicCentre;
     const status=el('rxSiteAnalysisStatus');
-    const go=el('rxSiteAnalysisGo');
     const value=el('rxSiteAnalysisActiveCentre');
     const source=el('rxSiteAnalysisActiveCentreSource');
     const ready=!!centre && !!state.rxSiteAnalysis.enabled;
-    if(go) go.disabled=!ready;
     if(value) value.textContent=rxSiteFormatCentreLabel(centre);
     if(source) source.textContent=centre ? `Source: ${centre.source}` : 'Source: none';
     if(status && !state.rxSiteAnalysis.overlay){
-      status.textContent=ready ? 'Ready • press Site Analysis to analyze the active geographic centre.' : state.rxSiteAnalysis.enabled ? 'No active geographic centre — enter an address or draw a shape.' : 'Load both Primary Store Data and Secondary Locations to enable analysis.';
+      status.textContent=ready ? 'Ready • use Check Surrounding to analyze the active Census circle.' : state.rxSiteAnalysis.enabled ? 'No active geographic centre — enter an address or draw a shape.' : 'Load both Primary Store Data and Secondary Locations to enable analysis.';
     }
   }
 
@@ -995,22 +986,16 @@
   function rxCheckSurroundingRestorePanel(){
     const searchView=el('rxSiteAnalysisSearchView');
     const detailView=el('rxSiteAnalysisDetailView');
-    const radiusInput=el('rxSiteAnalysisInnerRadius');
     const subtitle=el('rxSiteAnalysisDetailSubtitle');
     const heading=el('rxSiteAnalysisDetailView')?.querySelector('h2');
-    const toggle=el('rxSiteAnalysisModeToggle');
-    const toggleWrap=toggle?.closest('.rx-site-analysis-mode-toggle');
     const grid=el('rxSiteAnalysisDetailGrid');
     if(searchView)searchView.classList.remove('hidden');
     if(detailView)detailView.classList.add('hidden');
-    if(radiusInput)radiusInput.disabled=false;
-    if(toggleWrap)toggleWrap.classList.remove('hidden');
     if(grid?.dataset.defaultHtml){grid.innerHTML=grid.dataset.defaultHtml;grid.className='rx-site-analysis-detail-grid';}
     if(heading)heading.textContent='Subject Site';
     if(subtitle)subtitle.textContent='(per sq km)';
     state.rxSiteAnalysis.detailViewMode='search';
     state.rxSiteAnalysis.subject=null;
-    rxSiteWireRadiusInputs();
     rxSiteUpdateActiveCentreUi();
   }
 
@@ -1077,7 +1062,7 @@
     analysisPane.style.pointerEvents='none';
     annotationPane.style.pointerEvents='none';
 
-    // Mirror the proven Analyze 4 km dimming architecture: a real, map-sized SVG
+    // Mirror the proven analysis dimming architecture: a real, map-sized SVG
     // in a high-z analysis pane, with a full-size black rectangle behind the
     // surrounding geometry and annotations.
     dimElement=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -1356,114 +1341,14 @@
     competitor:'#1426d8'
   });
 
-  function rxSitePointAt(lat,lng,bearingDeg,distanceKm){
-    const earthKm=6371.0088;
-    const br=bearingDeg*Math.PI/180;
-    const phi1=lat*Math.PI/180;
-    const lambda1=lng*Math.PI/180;
-    const delta=distanceKm/earthKm;
-    const phi2=Math.asin(Math.sin(phi1)*Math.cos(delta)+Math.cos(phi1)*Math.sin(delta)*Math.cos(br));
-    const lambda2=lambda1+Math.atan2(Math.sin(br)*Math.sin(delta)*Math.cos(phi1),Math.cos(delta)-Math.sin(phi1)*Math.sin(phi2));
-    return {lat:phi2*180/Math.PI,lng:((lambda2*180/Math.PI+540)%360)-180};
-  }
-
-  function rxSiteDiamondPoints(subject){
-    return [
-      {key:'N',label:'NORTH',...rxSitePointAt(subject.lat,subject.lng,0,4)},
-      {key:'E',label:'EAST',...rxSitePointAt(subject.lat,subject.lng,90,4)},
-      {key:'S',label:'SOUTH',...rxSitePointAt(subject.lat,subject.lng,180,4)},
-      {key:'W',label:'WEST',...rxSitePointAt(subject.lat,subject.lng,270,4)}
-    ];
-  }
-
-  class RxSiteAnalysisLayer extends L.Layer {
-    setDiamondData(diamondData){
-      this.diamondData=diamondData||{};
-      this.redraw();
-    }
-    constructor(subject, points, diamondData={}){
-      super();
-      this.subject=subject;
-      this.points=points;
-      this.diamondData=diamondData||{};
-      this._svg=null;
-      this._pane=null;
-    }
-    onAdd(mapInstance){
-      this._map=mapInstance;
-      this._pane=mapInstance.getPane('rxSiteAnalysisPane');
-      if(!this._pane){
-        this._pane=mapInstance.createPane('rxSiteAnalysisPane');
-        this._pane.style.zIndex='650';
-        this._pane.style.pointerEvents='none';
-      }
-      this._svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      this._svg.classList.add('rx-site-map-svg');
-      this._svg.setAttribute('aria-hidden','true');
-      this._svg.style.pointerEvents='none';
-      this._pane.appendChild(this._svg);
-      mapInstance.on('move zoom resize',this.redraw,this);
-      this.redraw();
-    }
-    onRemove(mapInstance){
-      mapInstance.off('move zoom resize',this.redraw,this);
-      if(this._svg?.parentNode)this._svg.parentNode.removeChild(this._svg);
-      this._svg=null;
-      this._pane=null;
-      this._map=null;
-    }
-    redraw(){
-      if(!this._map||!this._svg)return;
-      const w=Math.max(1,this._map.getSize().x);
-      const h=Math.max(1,this._map.getSize().y);
-      const origin=this._map.containerPointToLayerPoint([0,0]);
-      this._svg.setAttribute('width',String(w));
-      this._svg.setAttribute('height',String(h));
-      this._svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-      L.DomUtil.setPosition(this._svg,origin);
-      this._svg.innerHTML=`<rect x="0" y="0" width="${w}" height="${h}" fill="rgba(0,0,0,0.22)" pointer-events="none" />`;
-      for(const pt of this.points){
-        const q=this._map.latLngToLayerPoint([pt.lat,pt.lng]);
-        this._svg.insertAdjacentHTML('beforeend',rxSiteDiamondSvg(q.x-origin.x,q.y-origin.y,52,false,this.diamondData?.[pt.key]||null));
-      }
-      const sq=this._map.latLngToLayerPoint([this.subject.lat,this.subject.lng]);
-      this._svg.insertAdjacentHTML('beforeend',rxSiteDiamondSvg(sq.x-origin.x,sq.y-origin.y,72,true,this.diamondData?.subject||null));
-    }
-  }
-
-  function rxSiteRestoreMapState(mapState){
-    if(!mapState)return;
-    const restoreInteraction=(control,enabled)=>{
-      if(!control)return;
-      if(enabled)control.enable(); else control.disable();
-    };
-    restoreInteraction(map.dragging,mapState.dragging);
-    restoreInteraction(map.scrollWheelZoom,mapState.scrollWheelZoom);
-    restoreInteraction(map.doubleClickZoom,mapState.doubleClickZoom);
-    restoreInteraction(map.boxZoom,mapState.boxZoom);
-    restoreInteraction(map.keyboard,mapState.keyboard);
-    restoreInteraction(map.touchZoom,mapState.touchZoom);
-    map.invalidateSize({pan:false,debounceMoveend:true});
-    map.setView([mapState.center.lat,mapState.center.lng],mapState.zoom,{animate:false});
-    requestAnimationFrame(()=>{
-      map.invalidateSize({pan:false,debounceMoveend:true});
-      map.setView([mapState.center.lat,mapState.center.lng],mapState.zoom,{animate:false});
-    });
-  }
-
   function rxSiteOverlayClear(){
     const o=state.rxSiteAnalysis.overlay;
-    if(!o || o.closing)return;
-    o.closing=true;
-    if(o.escHandler)document.removeEventListener('keydown',o.escHandler,true);
-    if(o.closeButton?.parentNode)o.closeButton.parentNode.removeChild(o.closeButton);
-    if(o.layer && map.hasLayer(o.layer))map.removeLayer(o.layer);
-    if(o.cleanupMapListeners)o.cleanupMapListeners();
-
-    const m=o.mapState;
+    if(o?.escHandler)document.removeEventListener('keydown',o.escHandler,true);
+    if(o?.closeButton?.parentNode)o.closeButton.parentNode.removeChild(o.closeButton);
+    if(o?.layer && map.hasLayer(o.layer))map.removeLayer(o.layer);
+    if(o?.cleanupMapListeners)o.cleanupMapListeners();
     state.rxSiteAnalysis.overlay=null;
     state.rxSiteAnalysis.subject=null;
-
     const searchView=el('rxSiteAnalysisSearchView');
     const detailView=el('rxSiteAnalysisDetailView');
     if(searchView)searchView.classList.remove('hidden');
@@ -1471,154 +1356,7 @@
     const subjectAddress=el('rxSiteAnalysisSubjectAddress');
     if(subjectAddress)subjectAddress.textContent='—';
     const status=el('rxSiteAnalysisStatus');
-    if(status)status.textContent=state.rxSiteAnalysis.enabled?'Ready • enter an address to map the 4 km comparison points.':'Load both Primary Store Data and Secondary Locations to enable analysis.';
-
-    try{
-      rxSiteRestoreMapState(m);
-    }catch(err){
-      console.error('Site Analysis map restore failed',err);
-    }
-  }
-
-  function rxSiteDiamondSvg(cx,cy,r,subject=false,metrics=null){
-    const p={top:[cx,cy-r],right:[cx+r,cy],bottom:[cx,cy+r],left:[cx-r,cy]};
-    const points=`${p.top[0]},${p.top[1]} ${p.right[0]},${p.right[1]} ${p.bottom[0]},${p.bottom[1]} ${p.left[0]},${p.left[1]}`;
-    const valueSize=14;
-    const titleSize=subject?13:11;
-    const valueGap=12;
-    const defs=`<clipPath id="rxClip${Math.round(cx)}_${Math.round(cy)}"><polygon points="${points}"/></clipPath>`;
-    const edgeOffset=subject?11:8;
-    const h=edgeOffset/Math.sqrt(2);
-    const metricValue=(key)=>Number.isFinite(Number(metrics?.[key]?.inner))?Number(metrics[key].inner).toFixed(0):'—';
-    const labels=[
-      {text:'Commercial',color:RX_DIAMOND.commercial,angle:-45,x:cx-r/2-h,y:cy-r/2-h,value:metricValue('commercial')},
-      {text:'Residential',color:RX_DIAMOND.residential,angle:45,x:cx+r/2+h,y:cy-r/2-h,value:metricValue('residential')},
-      {text:'Health / Serv',color:RX_DIAMOND.health,angle:-45,x:cx+r/2+h,y:cy+r/2+h,value:metricValue('health')},
-      {text:'Competitor',color:RX_DIAMOND.competitor,angle:45,x:cx-r/2-h,y:cy+r/2+h,value:metricValue('competition')}
-    ];
-    const titleBgPadX=5,titleBgPadY=3,valueBgPadX=5,valueBgPadY=3;
-    const approxTitleWidth=t=>Math.max(28,t.length*titleSize*0.52);
-    const labelSvg=labels.map(l=>{
-      const valueNormal={x:l.x-cx,y:l.y-cy};
-      const len=Math.hypot(valueNormal.x,valueNormal.y)||1;
-      const valueOffset=valueGap+8;
-      const vx=l.x + (valueNormal.x/len)*valueOffset;
-      const vy=l.y + (valueNormal.y/len)*valueOffset;
-      const tw=approxTitleWidth(l.text),th=titleSize+6;
-      const vw=String(l.value).length*valueSize*0.62+valueBgPadX*2,vh=valueSize+6;
-      const titleRect=`<rect x="${(-tw/2)-titleBgPadX}" y="${(-th/2)-titleBgPadY}" width="${tw+titleBgPadX*2}" height="${th+titleBgPadY*2}" rx="3" class="rx-d-title-bg" transform="translate(${l.x} ${l.y}) rotate(${l.angle})"/>`;
-      const valueRect=`<rect x="${vx-(vw/2)}" y="${vy-(vh/2)}" width="${vw}" height="${vh}" rx="3" class="rx-d-value-bg"/>`;
-      return `${titleRect}<text x="${l.x}" y="${l.y}" class="rx-d-title" fill="${l.color}" font-size="${titleSize}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${l.angle} ${l.x} ${l.y})">${l.text}</text>${valueRect}<text x="${vx}" y="${vy}" class="rx-d-value" fill="${l.color}" font-size="${valueSize}" text-anchor="middle" dominant-baseline="middle">${l.value}</text>`;
-    }).join('');
-    const popLabel='POPULATION';
-    const popValue=Number.isFinite(Number(metrics?.population?.inner))?Number(metrics.population.inner).toFixed(0):'—';
-    const popLabelW=Math.max(54,popLabel.length*(subject?8.2:7.3));
-    const popLabelH=subject?16:14;
-    const popValueW=Math.max(subject?92:78,String(popValue).length*(subject?10.4:9.4));
-    const popValueH=subject?26:22;
-    const popLabelRect=`<rect x="${cx-popLabelW/2}" y="${cy-3-popLabelH/2}" width="${popLabelW}" height="${popLabelH}" rx="4" class="rx-d-pop-bg"/>`;
-    const popValueRect=`<rect x="${cx-popValueW/2}" y="${cy+16-popValueH/2}" width="${popValueW}" height="${popValueH}" rx="4" class="rx-d-pop-value-bg"/>`;
-    return `<g class="rx-diamond ${subject?'rx-diamond-subject':''}"><defs>${defs}</defs><polygon points="${points}" class="rx-d-field"/><polygon points="${points}" class="rx-d-outline"/>${labelSvg}${popLabelRect}<text x="${cx}" y="${cy-3}" class="rx-d-pop-label">${popLabel}</text>${popValueRect}<text x="${cx}" y="${cy+16}" class="rx-d-pop">${popValue}</text></g>`;
-  }
-
-  async function rxSiteBuildAmenityDetail(lat,lng,innerRadiusKm=null,outerRadiusKm=null){
-    const innerRadius=Number.isFinite(Number(innerRadiusKm))&&Number(innerRadiusKm)>0?Number(innerRadiusKm):Math.max(0.1,Number(el('rxSiteAnalysisInnerRadius')?.value)||0.5);
-    const outerRadius=Number.isFinite(Number(outerRadiusKm))&&Number(outerRadiusKm)>0?Number(outerRadiusKm):Math.max(0.1,Number(el('rxSiteAnalysisOuterRadius')?.value)||2);
-    const [inner,outer]=await Promise.all([
-      calculateAmenityProfile(lat,lng,innerRadius),
-      calculateAmenityProfile(lat,lng,outerRadius)
-    ]);
-    const area=(radius)=>Math.PI*radius*radius;
-    const origin=L.latLng(lat,lng);
-    const countCompetition=(radiusKm)=>{
-      const candidates=secondaryProximityCandidates(lat,lng,radiusKm);
-      const maxMeters=radiusKm*1000;
-      let count=0;
-      for(const item of candidates){
-        if(!item||!Number.isFinite(item.lat)||!Number.isFinite(item.lng))continue;
-        if(map.distance(origin,L.latLng(item.lat,item.lng))<=maxMeters+0.001)count++;
-      }
-      return count;
-    };
-    const competitionInner=countCompetition(innerRadius);
-    const competitionOuter=countCompetition(outerRadius);
-    const populationDensity=async radiusKm=>{
-      const boundary=turf.circle([lng,lat],radiusKm,{units:'kilometers',steps:32});
-      const provinceCodes=candidateProvinceCodesFromGeography(boundary);
-      if(!provinceCodes.length)return 0;
-      const provinceModes=classifyCandidateProvinces(provinceCodes,'circle',{lat,lng,radiusMeters:radiusKm*1000});
-      const threshold=Number(el('censusThreshold')?.value??10);
-      const result=await selectCensusBoundary(boundary,provinceCodes,threshold,{
-        provinceModes,
-        boundaryType:'circle',
-        targetCircle:{lat,lng,radiusMeters:radiusKm*1000},
-        shouldRender:false
-      });
-      return Number(result?.aggregate?.totalPopulation)||0;
-    };
-    const [populationInnerTotal,populationOuterTotal]=await Promise.all([populationDensity(innerRadius),populationDensity(outerRadius)]);
-    const densities={
-      commercial:{inner:(Number(inner?.retail||0)+Number(inner?.food||0))/area(innerRadius),outer:(Number(outer?.retail||0)+Number(outer?.food||0))/area(outerRadius),counts:{inner:Number(inner?.retail||0)+Number(inner?.food||0),outer:Number(outer?.retail||0)+Number(outer?.food||0)}},
-      residential:{inner:Number(inner?.community||0)/area(innerRadius),outer:Number(outer?.community||0)/area(outerRadius),counts:{inner:Number(inner?.community||0),outer:Number(outer?.community||0)}},
-      health:{inner:Number(inner?.health||0)/area(innerRadius),outer:Number(outer?.health||0)/area(outerRadius),counts:{inner:Number(inner?.health||0),outer:Number(outer?.health||0)}},
-      competition:{inner:competitionInner/area(innerRadius),outer:competitionOuter/area(outerRadius),counts:{inner:competitionInner,outer:competitionOuter}},
-      population:{inner:populationInnerTotal/area(innerRadius),outer:populationOuterTotal/area(outerRadius),counts:{inner:populationInnerTotal,outer:populationOuterTotal}}
-    };
-    for(const item of Object.values(densities)){
-      item.concentration=item.outer>0?item.inner/item.outer:null;
-    }
-    return densities;
-  }
-
-  async function rxSiteBuildComparableDiamondData(points,innerRadius){
-    const results=await Promise.all(points.map(async point=>({key:point.key,densities:await rxSiteBuildAmenityDetail(point.lat,point.lng,innerRadius,innerRadius)})));
-    return results.reduce((acc,item)=>{acc[item.key]=item.densities;return acc;},{ });
-  }
-
-  function rxSiteRenderAmenityDetail(densities){
-    const grid=el('rxSiteAnalysisDetailGrid');
-    if(!grid||!densities)return;
-    const mode=state.rxSiteAnalysis.detailMode==='count'?'count':'density';
-    const subtitle=el('rxSiteAnalysisDetailSubtitle');
-    if(subtitle)subtitle.textContent=mode==='count'?'(count)':'(per sq km)';
-    const rows={commercial:densities.commercial,residential:densities.residential,health:densities.health,competition:densities.competition,population:densities.population};
-    for(const key of Object.keys(rows)){
-      const row=grid.querySelector(`[data-rx-detail-key="${key}"]`);
-      if(!row)continue;
-      const cells=row.querySelectorAll('span');
-      const d=rows[key];
-      if(cells.length!==3)continue;
-      const values=mode==='count'?(d.counts||{}):d;
-      cells[0].textContent=Number.isFinite(Number(values.inner))?Number(values.inner).toFixed(0):'—';
-      cells[1].textContent=Number.isFinite(Number(values.outer))?Number(values.outer).toFixed(0):'—';
-      cells[2].textContent=Number.isFinite(d.concentration)?`${d.concentration.toFixed(1)}×`:'—';
-    }
-  }
-
-  function rxSiteRender(subject){
-    rxSiteOverlayClear();
-    const oldCenter=map.getCenter();
-    const mapState={center:{lat:oldCenter.lat,lng:oldCenter.lng},zoom:map.getZoom(),dragging:map.dragging.enabled(),scrollWheelZoom:map.scrollWheelZoom.enabled(),doubleClickZoom:map.doubleClickZoom.enabled(),boxZoom:map.boxZoom.enabled(),keyboard:map.keyboard.enabled(),touchZoom:map.touchZoom.enabled()};
-    const points=rxSiteDiamondPoints(subject);
-    const all=[subject,...points];
-    const bounds=L.latLngBounds(all.map(p=>[p.lat,p.lng]));
-    map.fitBounds(bounds,{paddingTopLeft:[150,110],paddingBottomRight:[150,90],maxZoom:12,animate:false});
-
-    const layer=new RxSiteAnalysisLayer(subject,points,subject.diamondData||{subject:subject.amenityDensityDetail}).addTo(map);
-    const container=map.getContainer();
-    const close=document.createElement('button');
-    close.type='button';
-    close.className='rx-site-map-close';
-    close.setAttribute('aria-label','Close Site Analysis');
-    close.innerHTML='<span>Close Site Analysis</span><b>×</b>';
-    close.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();rxSiteOverlayClear();});
-    close.style.pointerEvents='auto';
-    container.appendChild(close);
-
-    map.dragging.disable();map.scrollWheelZoom.disable();map.doubleClickZoom.disable();map.boxZoom.disable();map.keyboard.disable();map.touchZoom.disable();
-    const esc=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();rxSiteOverlayClear();}};
-    document.addEventListener('keydown',esc,true);
-    state.rxSiteAnalysis.overlay={layer,closeButton:close,subject,mapState,escHandler:esc};
+    if(status)status.textContent=state.rxSiteAnalysis.enabled?'Ready • use Check Surrounding to analyze the active Census circle.':'Load both Primary Store Data and Secondary Locations to enable analysis.';
   }
 
   function rxSiteRenderSubjectCircleMetrics(result,radiusKm){
@@ -1668,13 +1406,10 @@
       const detailView=el('rxSiteAnalysisDetailView');
       const subjectAddress=el('rxSiteAnalysisSubjectAddress');
       const heading=el('rxSiteAnalysisDetailView')?.querySelector('h2');
-      const toggle=el('rxSiteAnalysisModeToggle');
-      const toggleWrap=toggle?.closest('.rx-site-analysis-mode-toggle');
       if(searchView)searchView.classList.add('hidden');
       if(detailView)detailView.classList.remove('hidden');
       if(heading)heading.textContent='Subject Circle';
       if(subjectAddress)subjectAddress.textContent='Subject Circle';
-      if(toggleWrap)toggleWrap.classList.add('hidden');
       rxSiteRenderSubjectCircleMetrics(result,radiusKm);
       const back=el('rxSiteAnalysisBack');
       if(back)back.textContent='Back';
@@ -1686,128 +1421,16 @@
     }
   }
 
-  async function rxSiteAnalyzeCentre(centre){
-    if(!state.rxSiteAnalysis.enabled||!centre)return;
-    const status=el('rxSiteAnalysisStatus');
-    if(status)status.textContent='Calculating Site Analysis…';
-    try{
-      state.rxSiteAnalysis.detailMode='density';
-      state.rxSiteAnalysis.detailViewMode='4km';
-      const modeToggle=el('rxSiteAnalysisModeToggle');
-      if(modeToggle)modeToggle.checked=false;
-      const densities=await rxSiteBuildAmenityDetail(centre.lat,centre.lng);
-      const address=centre.label||`${centre.lat.toFixed(5)}, ${centre.lng.toFixed(5)}`;
-      const subject={address,lat:centre.lat,lng:centre.lng,amenityDensityDetail:densities};
-      const points=rxSiteDiamondPoints(subject);
-      const innerRadius=Number(el('rxSiteAnalysisInnerRadius')?.value)||0.5;
-      const comparableDiamondData=await rxSiteBuildComparableDiamondData(points,innerRadius);
-      subject.diamondData={subject:densities,...comparableDiamondData};
-      state.rxSiteAnalysis.subject=subject;
-      const searchView=el('rxSiteAnalysisSearchView');
-      const detailView=el('rxSiteAnalysisDetailView');
-      const subjectAddress=el('rxSiteAnalysisSubjectAddress');
-      if(subjectAddress)subjectAddress.textContent=subject.address;
-      const detailSubtitle=el('rxSiteAnalysisDetailSubtitle');
-      const detailRadiusInput=el('rxSiteAnalysisInnerRadius');
-      if(detailSubtitle)detailSubtitle.textContent='(per sq km)';
-      if(detailRadiusInput)detailRadiusInput.disabled=false;
-      if(searchView)searchView.classList.add('hidden');
-      if(detailView)detailView.classList.remove('hidden');
-      rxSiteRenderAmenityDetail(subject.amenityDensityDetail);
-      rxSiteWireRadiusInputs();
-      rxSiteRender(subject);
-      if(status)status.textContent='Site Analysis active • 4 km comparison geometry.';
-    }catch(err){
-      if(status)status.textContent=`Analysis failed: ${err.message}`;
-      throw err;
-    }
-  }
-
-  async function rxSiteRecalculateDetail(){
-    const subject=state.rxSiteAnalysis.subject;
-    if(!subject)return;
-    const innerInput=el('rxSiteAnalysisInnerRadius');
-    const outerInput=el('rxSiteAnalysisOuterRadius');
-    const innerRadius=Number(innerInput?.value);
-    const outerRadius=Number(outerInput?.value);
-    if(!Number.isFinite(innerRadius)||innerRadius<=0||!Number.isFinite(outerRadius)||outerRadius<=0){
-      return;
-    }
-    try{
-      const densities=await rxSiteBuildAmenityDetail(subject.lat,subject.lng,innerRadius,outerRadius);
-      const points=rxSiteDiamondPoints(subject);
-      const comparableDiamondData=await rxSiteBuildComparableDiamondData(points,innerRadius);
-      state.rxSiteAnalysis.subject.amenityDensityDetail=densities;
-      state.rxSiteAnalysis.subject.diamondData={subject:densities,...comparableDiamondData};
-      rxSiteRenderAmenityDetail(densities);
-      const overlay=state.rxSiteAnalysis.overlay;
-      if(overlay?.layer?.setDiamondData)overlay.layer.setDiamondData(state.rxSiteAnalysis.subject.diamondData);
-    }catch(err){
-      console.error('Site Analysis radius recalculation failed',err);
-    }
-  }
-
-  function rxSiteWireRadiusInputs(){
-    const innerInput=el('rxSiteAnalysisInnerRadius');
-    const outerInput=el('rxSiteAnalysisOuterRadius');
-    for(const input of [innerInput,outerInput]){
-      if(!input||input.dataset.bound)continue;
-      input.dataset.bound='1';
-      input.addEventListener('input',()=>{rxSiteRecalculateDetail();});
-      input.addEventListener('change',()=>{rxSiteRecalculateDetail();});
-    }
-    const modeToggle=el('rxSiteAnalysisModeToggle');
-    if(modeToggle&&!modeToggle.dataset.bound){
-      modeToggle.dataset.bound='1';
-      modeToggle.checked=state.rxSiteAnalysis.detailMode==='count';
-      modeToggle.addEventListener('change',()=>{
-        state.rxSiteAnalysis.detailMode=modeToggle.checked?'count':'density';
-        rxSiteRenderAmenityDetail(state.rxSiteAnalysis.subject?.amenityDensityDetail);
-      });
-    }
-  }
-
   function rxSiteWire(){
-    const g=el('rxSiteAnalysisGo');
     const back=el('rxSiteAnalysisBack');
     if(back&&!back.dataset.bound){
       back.dataset.bound='1';
       back.addEventListener('click',e=>{
         e.preventDefault();
         e.stopPropagation();
-        const searchView=el('rxSiteAnalysisSearchView');
-        const detailView=el('rxSiteAnalysisDetailView');
-        if(searchView)searchView.classList.remove('hidden');
-        if(detailView)detailView.classList.add('hidden');
-        const radiusInput=el('rxSiteAnalysisInnerRadius');
-        if(radiusInput)radiusInput.disabled=false;
-        const subtitle=el('rxSiteAnalysisDetailSubtitle');
-        const heading=el('rxSiteAnalysisDetailView')?.querySelector('h2');
-        const toggle=el('rxSiteAnalysisModeToggle');
-        const toggleWrap=toggle?.closest('.rx-site-analysis-mode-toggle');
-        const grid=el('rxSiteAnalysisDetailGrid');
-        if(toggleWrap)toggleWrap.classList.remove('hidden');
-        if(grid?.dataset.defaultHtml){grid.innerHTML=grid.dataset.defaultHtml;grid.className='rx-site-analysis-detail-grid';}
-        if(heading)heading.textContent='Subject Site';
-        if(subtitle)subtitle.textContent='(per sq km)';
-        state.rxSiteAnalysis.detailViewMode='search';
-        rxSiteWireRadiusInputs();
-        rxSiteUpdateActiveCentreUi();
+        rxCheckSurroundingRestorePanel();
       });
     }
-    if(g&&!g.dataset.bound){
-      g.dataset.bound='1';
-      g.addEventListener('click',async e=>{
-        e.preventDefault();
-        if(!state.rxSiteAnalysis.enabled||!state.activeGeographicCentre)return;
-        const centre=state.activeGeographicCentre;
-        g.disabled=true;
-        try{ await rxSiteAnalyzeCentre(centre); }
-        catch(err){ const status=el('rxSiteAnalysisStatus'); if(status)status.textContent=`Analysis failed: ${err.message}`; }
-        finally{ rxSiteUpdateActiveCentreUi(); }
-      });
-    }
-    rxSiteUpdateActiveCentreUi();
   }
 
   async function rxSiteMaybeBuild(){ rxSiteStateReady(); rxSiteWire(); }
