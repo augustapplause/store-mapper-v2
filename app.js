@@ -122,7 +122,7 @@
 
   const state = {
     rows: [], headers: [], types: {}, columns: {}, fileName: null,
-    primaryTabs: [], popupTabConfigs: [], popupTabDrafts: [], popupTabSelected: {tab:0,r:0,c:0}, popupTabSelectionAnchor: {tab:0,r:0,c:0},
+    primaryTabs: [], filterSourceTabIndex: 0, filterSourceRowLookup: new Map(), popupTabConfigs: [], popupTabDrafts: [], popupTabSelected: {tab:0,r:0,c:0}, popupTabSelectionAnchor: {tab:0,r:0,c:0},
     subjects: [], groups: [], distributionSubject: null, distributionBinKey: null, distributionSubject2: null, distributionBinKey2: null, distributionDialogTarget: 1, filters: [], filterDraft: [], filterValuePickerIndex: null, selectedStoreColumns: [], popupConfig: [], popupConfigDraft: [], popupHeader: null, popupHeaderDraft: null, popupCensusCache: new Map(), filterCensusCache: new WeakMap(), popupQuartileDistributionCache: new Map(), populationCalcStatusDepth: 0, populationCalcStatusFrame: 0, popupRenderToken: 0, popupTickerMetrics: [], popupTickerDraft: [], popupTickerPlaying:true, popupTickerIndex:0, popupTickerTimer:null, popupQuartileValues:{} , subjectVirtualCache:new WeakMap(), subjectDistributionPopup:null, subjectDistributionAnchor:null, subjectDistributionBuckets:6, subjectDistributionIndex:null, subjectDistributionWindow:{x:null,y:null,width:null,height:null}, subjectDistributionPointer:{mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0},
     selection: {type:'national', name:'Canada', feature:null, provinceCode:null, radius:null},
     censusTotalPopulation:null, censusPopulation65Plus:null,
@@ -1467,7 +1467,7 @@
 
   function afterWorkbookLoaded(file,parsed){
     const embeddedSecondary=Array.isArray(parsed.tabs)?parsed.tabs.find(tab=>norm(tab?.name)==='secondary'):null;
-    state.fileName=file.name;state.primaryTabs=(parsed.tabs||[{name:'Sheet 1',headers:parsed.headers,rows:parsed.rows,headerIndex:parsed.headerIndex}]).filter(tab=>norm(tab?.name)!=='secondary');const first=state.primaryTabs[0];state.headers=first.headers;state.rows=first.rows;const d=detectColumns(state.headers,state.rows);state.columns=d.columns;state.types=d.types;state.rows=state.rows.filter(isStoreRecord);first.rows=state.rows;state.filteredRows=[...state.rows];state.viewportSelectedRows=[];
+    state.fileName=file.name;state.primaryTabs=(parsed.tabs||[{name:'Sheet 1',headers:parsed.headers,rows:parsed.rows,headerIndex:parsed.headerIndex}]).filter(tab=>norm(tab?.name)!=='secondary');const first=state.primaryTabs[0];state.filterSourceTabIndex=Math.max(0,state.primaryTabs.findIndex(tab=>tab?.storeProfileHeader));buildFilterSourceRowLookup();state.headers=first.headers;state.rows=first.rows;const d=detectColumns(state.headers,state.rows);state.columns=d.columns;state.types=d.types;state.rows=state.rows.filter(isStoreRecord);first.rows=state.rows;state.filteredRows=[...state.rows];state.viewportSelectedRows=[];
     const c=state.columns;
     const hasSavedTickerConfig=(()=>{
       try{
@@ -1503,7 +1503,7 @@
       }
     }
   }
-  function clearFinancial(){rxSiteOverlayClear();state.rxSiteAnalysis.model=null;state.rxSiteAnalysis.modelReady=false;state.rxSiteAnalysis.modelPromise=null;state.rxSiteAnalysis.subject=null;rxSiteStateReady();closeStorePopup();closeSubjectDistribution();clearCensusShape();clearNavigationResult();state.rows=[];state.headers=[];state.types={};state.columns={};state.primaryTabs=[];state.popupTabConfigs=[];state.popupTabDrafts=[];state.popupTabSelected={tab:0,r:0,c:0};state.popupTabSelectionAnchor={tab:0,r:0,c:0};state.subjects=[];state.subjectTable=null;state.subjectConfigDraftTable=null;state.groups=[];state.distributionSubject=null;state.distributionBinKey=null;state.distributionSubject2=null;state.distributionBinKey2=null;state.distributionDialogTarget=1;state.subjectDistributionSelection=null;state.selectedStoreColumns=[];state.subjectConfigDraftTable=null;state.popupHeader=null;state.popupHeaderDraft=null;state.popupConfig=[];state.popupConfigDraft=[];state.popupQuartileDraftChanged=false;state.popupTickerMetrics=[];state.popupTickerDraft=[];state.popupTickerPlaying=true;state.popupTickerIndex=0;clearInterval(state.popupTickerTimer);state.popupTickerTimer=null;state.popupQuartileValues={};state.popupQuartileDistributionCache.clear();state.popupCensusCache.clear();state.filterCensusCache=new WeakMap();state.popupRenderToken++;state.fileName=null;state.filteredRows=[];state.viewportSelectedRows=[];state.selectedRows=[];state.selectedStoreRow=null;state.markerCluster.clearLayers();state.markers=[];el('fileInput').value='';el('fileStatus').textContent='No financial file selected.';el('clearFileBtn').disabled=true;el('tickerConfigBtn').disabled=true;el('popupTickerConfigBtn').disabled=true;el('subjectsBtn').disabled=true;el('groupsBtn').disabled=true;el('filterBtn').disabled=true;el('selectedStoresBtn').disabled=true;el('exportSelectedBtn').disabled=true; if(el('exportSelectedDABtn'))el('exportSelectedDABtn').disabled=true; refreshConfigUI();updateFilterUI();updateSelection();}
+  function clearFinancial(){rxSiteOverlayClear();state.rxSiteAnalysis.model=null;state.rxSiteAnalysis.modelReady=false;state.rxSiteAnalysis.modelPromise=null;state.rxSiteAnalysis.subject=null;rxSiteStateReady();closeStorePopup();closeSubjectDistribution();clearCensusShape();clearNavigationResult();state.rows=[];state.headers=[];state.types={};state.columns={};state.primaryTabs=[];state.filterSourceTabIndex=0;state.filterSourceRowLookup=new Map();state.popupTabConfigs=[];state.popupTabDrafts=[];state.popupTabSelected={tab:0,r:0,c:0};state.popupTabSelectionAnchor={tab:0,r:0,c:0};state.subjects=[];state.subjectTable=null;state.subjectConfigDraftTable=null;state.groups=[];state.distributionSubject=null;state.distributionBinKey=null;state.distributionSubject2=null;state.distributionBinKey2=null;state.distributionDialogTarget=1;state.subjectDistributionSelection=null;state.selectedStoreColumns=[];state.subjectConfigDraftTable=null;state.popupHeader=null;state.popupHeaderDraft=null;state.popupConfig=[];state.popupConfigDraft=[];state.popupQuartileDraftChanged=false;state.popupTickerMetrics=[];state.popupTickerDraft=[];state.popupTickerPlaying=true;state.popupTickerIndex=0;clearInterval(state.popupTickerTimer);state.popupTickerTimer=null;state.popupQuartileValues={};state.popupQuartileDistributionCache.clear();state.popupCensusCache.clear();state.filterCensusCache=new WeakMap();state.popupRenderToken++;state.fileName=null;state.filteredRows=[];state.viewportSelectedRows=[];state.selectedRows=[];state.selectedStoreRow=null;state.markerCluster.clearLayers();state.markers=[];el('fileInput').value='';el('fileStatus').textContent='No financial file selected.';el('clearFileBtn').disabled=true;el('tickerConfigBtn').disabled=true;el('popupTickerConfigBtn').disabled=true;el('subjectsBtn').disabled=true;el('groupsBtn').disabled=true;el('filterBtn').disabled=true;el('selectedStoresBtn').disabled=true;el('exportSelectedBtn').disabled=true; if(el('exportSelectedDABtn'))el('exportSelectedDABtn').disabled=true; refreshConfigUI();updateFilterUI();updateSelection();}
   function hasCoords(row){const c=state.columns;const lat=toNumber(row[c.lat]),lon=toNumber(row[c.lon]);return lat!==null&&lon!==null&&lat>=40&&lat<=90&&lon>=-150&&lon<=-40;}
 
   // ---------- Navigation result markers / one-shot basketball animation ----------
@@ -3609,6 +3609,61 @@
   const FILTER_OPERATORS=['<=','=','>=','<','>'];
   const FILTER_CONNECTORS=['AND','OR'];
 
+  function filterSourceTabs(){
+    return (state.primaryTabs||[]).map((tab,index)=>({tab,index})).filter(({tab})=>!!tab?.storeProfileHeader);
+  }
+  function filterSourceTab(){
+    const eligible=filterSourceTabs();
+    const match=eligible.find(x=>x.index===Number(state.filterSourceTabIndex));
+    return match?.tab||eligible[0]?.tab||state.primaryTabs?.[0]||null;
+  }
+  function filterSourceTypes(){
+    const tab=filterSourceTab();
+    return tab?.headers ? detectColumns(tab.headers,tab.rows||[]).types : state.types;
+  }
+  function filterSourceHeaders(){
+    return filterSourceTab()?.headers || state.headers || [];
+  }
+  function buildFilterSourceRowLookup(){
+    const tab=filterSourceTab();
+    const lookup=new Map();
+    const header=tab?.storeProfileHeader;
+    if(tab&&header){
+      for(const row of (tab.rows||[])){
+        const key=norm(row?.[header]);
+        if(key && !lookup.has(key))lookup.set(key,row);
+      }
+    }
+    state.filterSourceRowLookup=lookup;
+    return lookup;
+  }
+  function filterSourceRowForPrimary(row){
+    const idHeader=state.columns?.storeId;
+    if(!idHeader||!row)return null;
+    const key=norm(row[idHeader]);
+    if(!key)return null;
+    const lookup=state.filterSourceRowLookup||new Map();
+    if(!lookup.size)buildFilterSourceRowLookup();
+    return state.filterSourceRowLookup.get(key)||null;
+  }
+  function renderFilterSourceSelector(){
+    const select=el('filterSourceTab');
+    if(!select)return;
+    const eligible=filterSourceTabs();
+    if(!eligible.some(x=>x.index===Number(state.filterSourceTabIndex))) state.filterSourceTabIndex=eligible[0]?.index??0;
+    select.innerHTML=eligible.map(({tab,index})=>`<option value="${index}" ${index===Number(state.filterSourceTabIndex)?'selected':''}>${esc(tab.name||`Tab ${index+1}`)}</option>`).join('');
+    select.disabled=eligible.length<1;
+  }
+  function clearFiltersForSourceTabChange(){
+    state.filters=[];
+    state.filterDraft=[filterDraftBlank(),filterDraftBlank(),filterDraftBlank()];
+    state.filterValuePickerIndex=null;
+    rebuildFilterPassCache();
+    redrawAfterFilterChange();
+    updateSelection();
+    updateFilterUI();
+  }
+
   function wildcardRegex(pattern){
     const escaped=String(pattern??'').replace(/[.+^${}()|[\\]/g,'\\$&').replace(/\\*/g,'.*').replace(/\\?/g,'.');
     return new RegExp(`^${escaped}$`,'i');
@@ -3633,7 +3688,11 @@
   }
   function uniqueColumnValues(column){
     const scope=getViewportSelectedRows({respectFilters:false});
-    return [...new Set(scope.map(r=>String(r[column]??'')).filter(v=>v!==''))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+    const values=scope.map(primary=>{
+      const source=filterSourceRowForPrimary(primary);
+      return source?String(source[column]??''):'';
+    }).filter(v=>v!=='');
+    return [...new Set(values)].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
   }
   function uniqueSecondaryColumnValues(column){
     if(!column||!state.secondaryLocations?.length)return [];
@@ -3684,11 +3743,11 @@
     const sample=state.rows.slice(0,400);
     return headerTokens.every(h=>sample.some(row=>toNumber(row[h])!==null));
   }
-  function evaluateRowFormula(formula,row){
+  function evaluateRowFormula(formula,row,canonicalRow=row){
     const tokens=tokenizePopup(String(formula??'').trim());
     if(!tokens||!tokens.length)return null;
     const operandValues=new Map();
-    const virtuals=state.filterCensusCache.get(row)||{};
+    const virtuals=state.filterCensusCache.get(canonicalRow)||{};
     for(const t of tokens){
       if(t.type!=='operand'||/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value))continue;
       let value=isPopupVirtualOperand(t.value) ? toNumber(virtuals[t.value]) : toNumber(row[t.value]);
@@ -3711,26 +3770,28 @@
     state.filterDraft=[filterDraftBlank(),filterDraftBlank(),filterDraftBlank()];
   }
   function getFilterTextColumn(draft){
+    const types=filterSourceTypes();
     const formula=String(draft.formula??'').trim();
     if(formula){
       const tokens=exactFormulaTokens(formula);
       if(tokens){
         for(const t of tokens){
-          if(t.type==='header' && state.types[t.value]==='text') return t.value;
+          if(t.type==='header' && types[t.value]==='text') return t.value;
         }
       }
     }
     const selectedColumn=String(draft.column??'');
-    return selectedColumn && state.types[selectedColumn]==='text' ? selectedColumn : '';
+    return selectedColumn && (isPopupVirtualOperand(selectedColumn)||types[selectedColumn]==='text') ? (isPopupVirtualOperand(selectedColumn)?'':selectedColumn) : '';
   }
   function detectFilterDraftType(draft){
+    const types=filterSourceTypes();
     const formula=String(draft.formula??'').trim();
     if(getFilterTextColumn(draft)) return 'text';
-    if(!formula) return state.types[String(draft.column??'')]==='text'?'text':'numeric';
+    if(!formula) return isPopupVirtualOperand(String(draft.column??''))?'numeric':(types[String(draft.column??'')]==='text'?'text':'numeric');
     const tokens=exactFormulaTokens(formula);
     if(!tokens) return 'numeric';
     const headers=tokens.filter(t=>t.type==='header').map(t=>t.value);
-    if(headers.length && headers.every(h=>state.types[h]==='numeric')) return 'numeric';
+    if(headers.length && headers.every(h=>isPopupVirtualOperand(h)||types[h]==='numeric')) return 'numeric';
     return 'numeric';
   }
   function formatDiagnosticNumber(v){return Number.isFinite(v)?Number(v).toLocaleString(undefined,{maximumFractionDigits:8}):'ERR';}
@@ -3745,18 +3806,20 @@
       const pass=primaryRowWithinSecondaryProximity(row,filter);
       return `Line ${index+1}: within ${Number(filter.distanceKm||0).toFixed(2)} km of secondary ${filter.secondaryColumn||''}=${JSON.stringify(filter.secondaryValue||'')} | result=${pass?'TRUE':'FALSE'}`;
     }
+    const source=filterSourceRowForPrimary(row);
+    if(!source)return `Line ${index+1}: no matching Store Profile Number in selected filter tab | result=FALSE`;
     if(filter.type==='text'){
-      const actual=String(row[filter.column]??'');
+      const actual=String(source[filter.column]??'');
       const pass=filter.values.some(v=>String(v)===actual);
       return `Line ${index+1}: ${filter.column}=${JSON.stringify(actual)} | selected=${filter.values.map(v=>JSON.stringify(v)).join(', ')} | result=${pass?'TRUE':'FALSE'}`;
     }
     const tokens=exactFormulaTokens(filter.formula||filter.column);
     const parts=[];
     for(const t of (tokens||[])){
-      if(t.type==='header'&&!parts.some(p=>p[0]===t.value)) parts.push([t.value,toNumber(row[t.value])]);
+      if(t.type==='header'&&!parts.some(p=>p[0]===t.value)) parts.push([t.value,toNumber(source[t.value])]);
     }
     const operands=parts.map(([h,v])=>`${h}=${formatDiagnosticNumber(v)}`).join(' ; ');
-    const calc=evaluateRowFormula(filter.formula||filter.column,row);
+    const calc=evaluateRowFormula(filter.formula||filter.column,source,row);
     const target=Number(filter.value);
     const pass=Number.isFinite(calc)&&Number.isFinite(target)&&({ '<=':calc<=target, '=':calc===target, '>=':calc>=target, '<':calc<target, '>':calc>target }[filter.operator]??false);
     return `Line ${index+1}: ${filter.formula||filter.column} | ${operands} | calculation=${formatDiagnosticNumber(calc)} ${filter.operator} ${formatDiagnosticNumber(target)} | result=${pass?'TRUE':'FALSE'}`;
@@ -3801,7 +3864,7 @@
     const box=el('filterRows');if(!box)return;
     const rows=state.filterDraft||[];
     if(!rows.length){box.innerHTML='<div class="empty-message">No filter lines. Use Add filter to create one.</div>';return;}
-    const allCols=state.headers;
+    const allCols=filterSourceHeaders();
     box.innerHTML=rows.map((f,i)=>{
       const typeMode=f.type==='proximity'?'proximity':'data';
       const detected=detectFilterDraftType(f);
@@ -3856,7 +3919,7 @@
     box.querySelectorAll('.filter-column').forEach(sel=>sel.addEventListener('change',e=>{
       const i=Number(e.target.dataset.index),f=state.filterDraft[i],h=e.target.value;if(!h)return;
       const current=String(f.formula||'').trim();
-      const chosenType=isPopupVirtualOperand(h)?'numeric':(state.types[h]==='text'?'text':'numeric');
+      const chosenType=isPopupVirtualOperand(h)?'numeric':(filterSourceTypes()[h]==='text'?'text':'numeric');
       if(!current){f.column=h;f.formula=h;f.type=chosenType;f.value='';f.values=[];f.wildcard='';}
       else{f.formula=`${current}${h}`;f.type=detectFilterDraftType(f);if(f.type==='text'){f.value='';}}
       renderFilterRows();
@@ -3952,8 +4015,10 @@
   }
   function rowMatchesFilter(filter,row){
     if(filter.type==='proximity') return primaryRowWithinSecondaryProximity(row,filter);
+    const source=filterSourceRowForPrimary(row);
+    if(!source)return false;
     if(filter.type==='numeric'){
-      const n=evaluateRowFormula(filter.formula||filter.column,row);if(n===null)return false;
+      const n=evaluateRowFormula(filter.formula||filter.column,source,row);if(n===null)return false;
       const target=Number(filter.value);if(!Number.isFinite(target))return false;
       if(filter.operator==='<=')return n<=target;
       if(filter.operator==='=')return n===target;
@@ -3962,7 +4027,7 @@
       if(filter.operator==='>')return n>target;
       return false;
     }
-    const s=String(row[filter.column]??'');
+    const s=String(source[filter.column]??'');
     return Array.isArray(filter.values) && filter.values.some(v=>String(v)===s);
   }
   function reconcileFiltersToShape(){
@@ -4001,6 +4066,7 @@
     const toggle=el('filterDiagnosticToggle');
     if(diag)diag.classList.add('hidden');
     if(toggle)toggle.textContent='Show diagnostic';
+    renderFilterSourceSelector();
     state.filterDraft=cloneFilterDrafts(state.filters);
     ensureThreeDrafts();
     renderFilterRows();
@@ -6684,6 +6750,19 @@
     const hadHighlight=state.distributionBinKey!==null||state.distributionBinKey2!==null;
     state.distributionBinKey=null;state.distributionBinKey2=null;
     if(hadHighlight){updateDistribution();refreshMarkerStyles();}else{updateDistribution();}
+  });
+  el('filterSourceTab').addEventListener('change',e=>{
+    const nextIndex=Number(e.target.value);
+    const currentIndex=Number(state.filterSourceTabIndex);
+    if(!Number.isInteger(nextIndex)||nextIndex===currentIndex){renderFilterSourceSelector();return;}
+    const proceed=window.confirm('Changing filter source tab clears filters - continue (y/n)');
+    if(!proceed){renderFilterSourceSelector();return;}
+    state.filterSourceTabIndex=nextIndex;
+    buildFilterSourceRowLookup();
+    clearFiltersForSourceTabChange();
+    renderFilterSourceSelector();
+    renderFilterRows();
+    updateFilterDiagnostic();
   });
   el('filterBtn').addEventListener('click',()=>openFilterDialog());
   el('filterDiagnosticToggle').addEventListener('click',toggleFilterDiagnostic);
