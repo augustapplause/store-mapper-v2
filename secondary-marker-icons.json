@@ -19,6 +19,6 @@
   {"key":"maxi","label":"Maxi","asset":"loblaw.png","defaultSize":16},
   {"key":"provigo","label":"Provigo","asset":"loblaw.png","defaultSize":16},
   {"key":"provigo marche","label":"Provigo Marche","asset":"loblaw.png","defaultSize":16},
-  {"key":"t&t supermarket","label":"T&T","asset":"t&t supermarket.png","defaultSize":16},
+  {"key":"t&t supermarket","label":"T&T","asset":"t&t supermarket.png","defaultSize":21},
   {"key":"save-on-foods","label":"Save-On-Foods","asset":"save-on-foods.png","defaultSize":17}
 ]
