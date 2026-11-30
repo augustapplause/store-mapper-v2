@@ -1971,10 +1971,10 @@
   };
   function popupVirtualNames(){return Object.keys(POPUP_VIRTUAL_FIELDS);}
   function isPopupVirtualOperand(name){return Object.prototype.hasOwnProperty.call(POPUP_VIRTUAL_FIELDS,String(name||''));}
-  function exactPopupOperandAt(expr,index){
+  function exactPopupOperandAt(expr,index,headers=state.headers){
     const text=String(expr??'');
     const rest=text.slice(index);
-    const candidates=[...state.headers,...popupVirtualNames()].filter(Boolean).sort((a,b)=>b.length-a.length);
+    const candidates=[...(headers||[]),...popupVirtualNames()].filter(Boolean).sort((a,b)=>b.length-a.length);
     let best=null;
     for(const h of candidates){
       if(!rest.startsWith(h))continue;
@@ -1986,7 +1986,7 @@
     }
     return best;
   }
-  function tokenizePopup(expr){
+  function tokenizePopup(expr,headers=state.headers){
     const tokens=[];let i=0;
     while(i<String(expr??'').length){
       while(i<expr.length&&/\s/.test(expr[i]))i++;
@@ -1994,7 +1994,7 @@
       const ch=expr[i];
       if(/[()+*/×÷]/.test(ch)){tokens.push({type:'op',value:ch==='×'?'*':ch==='÷'?'/':ch});i++;continue;}
       if(ch==='-'){tokens.push({type:'op',value:'-'});i++;continue;}
-      const operand=exactPopupOperandAt(expr,i);
+      const operand=exactPopupOperandAt(expr,i,headers);
       if(operand){tokens.push({type:'operand',value:operand});i+=operand.length;continue;}
       const num=expr.slice(i).match(/^(?:\d+(?:\.\d+)?|\.\d+)/);
       if(num){tokens.push({type:'operand',value:num[0]});i+=num[0].length;continue;}
@@ -3728,8 +3728,8 @@
     }
     return false;
   }
-  function exactFormulaTokens(formula){
-    const tokens=tokenizeTicker(String(formula??'').trim());
+  function exactFormulaTokens(formula,headers=state.headers){
+    const tokens=tokenizeTicker(String(formula??'').trim(),headers);
     if(!tokens||!tokens.length)return null;
     return tokens.map(t=>t.type==='operand'
       ? (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value)?{type:'number',value:Number(t.value)}:{type:'header',value:t.value})
@@ -3743,8 +3743,8 @@
     const sample=state.rows.slice(0,400);
     return headerTokens.every(h=>sample.some(row=>toNumber(row[h])!==null));
   }
-  function evaluateRowFormula(formula,row,canonicalRow=row){
-    const tokens=tokenizePopup(String(formula??'').trim());
+  function evaluateRowFormula(formula,row,canonicalRow=row,headers=state.headers){
+    const tokens=tokenizePopup(String(formula??'').trim(),headers);
     if(!tokens||!tokens.length)return null;
     const operandValues=new Map();
     const virtuals=state.filterCensusCache.get(canonicalRow)||{};
@@ -3773,7 +3773,7 @@
     const types=filterSourceTypes();
     const formula=String(draft.formula??'').trim();
     if(formula){
-      const tokens=exactFormulaTokens(formula);
+      const tokens=exactFormulaTokens(formula,filterSourceHeaders());
       if(tokens){
         for(const t of tokens){
           if(t.type==='header' && types[t.value]==='text') return t.value;
@@ -3788,7 +3788,7 @@
     const formula=String(draft.formula??'').trim();
     if(getFilterTextColumn(draft)) return 'text';
     if(!formula) return isPopupVirtualOperand(String(draft.column??''))?'numeric':(types[String(draft.column??'')]==='text'?'text':'numeric');
-    const tokens=exactFormulaTokens(formula);
+    const tokens=exactFormulaTokens(formula,filterSourceHeaders());
     if(!tokens) return 'numeric';
     const headers=tokens.filter(t=>t.type==='header').map(t=>t.value);
     if(headers.length && headers.every(h=>isPopupVirtualOperand(h)||types[h]==='numeric')) return 'numeric';
@@ -3813,13 +3813,13 @@
       const pass=filter.values.some(v=>String(v)===actual);
       return `Line ${index+1}: ${filter.column}=${JSON.stringify(actual)} | selected=${filter.values.map(v=>JSON.stringify(v)).join(', ')} | result=${pass?'TRUE':'FALSE'}`;
     }
-    const tokens=exactFormulaTokens(filter.formula||filter.column);
+    const tokens=exactFormulaTokens(filter.formula||filter.column,filterSourceHeaders());
     const parts=[];
     for(const t of (tokens||[])){
       if(t.type==='header'&&!parts.some(p=>p[0]===t.value)) parts.push([t.value,toNumber(source[t.value])]);
     }
     const operands=parts.map(([h,v])=>`${h}=${formatDiagnosticNumber(v)}`).join(' ; ');
-    const calc=evaluateRowFormula(filter.formula||filter.column,source,row);
+    const calc=evaluateRowFormula(filter.formula||filter.column,source,row,filterSourceHeaders());
     const target=Number(filter.value);
     const pass=Number.isFinite(calc)&&Number.isFinite(target)&&({ '<=':calc<=target, '=':calc===target, '>=':calc>=target, '<':calc<target, '>':calc>target }[filter.operator]??false);
     return `Line ${index+1}: ${filter.formula||filter.column} | ${operands} | calculation=${formatDiagnosticNumber(calc)} ${filter.operator} ${formatDiagnosticNumber(target)} | result=${pass?'TRUE':'FALSE'}`;
@@ -3966,7 +3966,7 @@
   function filterVirtualFieldsUsed(filters){
     const found=new Set();
     for(const f of filters||[]){
-      for(const t of tokenizePopup(f.formula||'')||[]){
+      for(const t of tokenizePopup(f.formula||'',filterSourceHeaders())||[]){
         if(t.type==='operand'&&isPopupVirtualOperand(t.value))found.add(t.value);
       }
     }
@@ -4018,7 +4018,7 @@
     const source=filterSourceRowForPrimary(row);
     if(!source)return false;
     if(filter.type==='numeric'){
-      const n=evaluateRowFormula(filter.formula||filter.column,source,row);if(n===null)return false;
+      const n=evaluateRowFormula(filter.formula||filter.column,source,row,filterSourceHeaders());if(n===null)return false;
       const target=Number(filter.value);if(!Number.isFinite(target))return false;
       if(filter.operator==='<=')return n<=target;
       if(filter.operator==='=')return n===target;
@@ -5526,11 +5526,11 @@
   // immediately before/after it must be expression boundaries. This prevents
   // partial or wildcard header matching and avoids prefix collisions such as
   // `Sales` vs `Sales Growth`.
-  function exactTickerHeaderAt(expr,index){
+  function exactTickerHeaderAt(expr,index,headers=state.headers){
     const text=String(expr??'');
     const rest=text.slice(index);
     let best=null;
-    for(const h of state.headers){
+    for(const h of headers||[]){
       if(!h)continue;
       if(!rest.startsWith(h))continue;
       const before=index>0?text[index-1]:'';
@@ -5542,7 +5542,7 @@
     }
     return best;
   }
-  function tokenizeTicker(expr){
+  function tokenizeTicker(expr,headers=state.headers){
     const tokens=[];let i=0;
     while(i<expr.length){
       while(i<expr.length&&/\s/.test(expr[i]))i++;
@@ -5552,7 +5552,7 @@
       if(ch==='-'){
         tokens.push({type:'op',value:'-'});i++;continue;
       }
-      const header=exactTickerHeaderAt(expr,i);
+      const header=exactTickerHeaderAt(expr,i,headers);
       if(header){tokens.push({type:'operand',value:header});i+=header.length;continue;}
       const num=expr.slice(i).match(/^(?:\d+(?:\.\d+)?|\.\d+)/);
       if(num){tokens.push({type:'operand',value:num[0]});i+=num[0].length;continue;}
