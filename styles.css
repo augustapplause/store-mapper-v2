@@ -1186,8 +1186,8 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .estimated-potential-op{text-align:center;font-weight:700;color:#5f5a31;}
 .estimated-potential-label{font-weight:600;color:#3b3c31;text-align:left;}
 .estimated-potential-spacer{height:11px;border-bottom:1px solid #e4dca5;}
-.estimated-potential-total{font-weight:800;border-top:1px solid #d7cb7c;}
-.estimated-potential-total-label{font-weight:800;text-align:left;}
+.estimated-potential-total{font-weight:600;border-top:1px solid #d7cb7c;}
+.estimated-potential-total-label{font-weight:600;text-align:left;}
 .estimated-potential-total>strong{font-size:12px;}
 .census-amenity-profile{margin-top:9px;padding-top:7px;border-top:1px solid #dfe5e9;color:#111;}
 .census-amenity-title{font-size:11px;font-weight:700;line-height:16px;margin-bottom:3px;}
@@ -1558,9 +1558,11 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 
 .filter-dialog-header{align-items:flex-start;gap:18px}.filter-dialog-header>div:first-child{min-width:0;flex:1 1 auto}.filter-source-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-top:1px}.filter-source-controls label{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.filter-source-controls select{min-width:190px;max-width:260px;height:34px}
 @media (max-width:760px){.filter-source-controls{width:100%;margin-top:8px}.filter-source-controls select{flex:1;min-width:0;max-width:none}.filter-dialog-header{flex-wrap:wrap}}
-.estimated-potential-regression-row{padding:7px 5px 1px;border-top:1px solid #d7cb7c;}
-.estimated-potential-regression-result{display:block;width:100%;border:0;background:transparent;color:#5f5a31;padding:0;text-align:left;font:inherit;font-size:11px;font-weight:600;cursor:pointer;}
+.estimated-potential-regression-row{display:grid;grid-template-columns:52px 12px 48px 12px 72px 80px;column-gap:3px;align-items:center;padding:7px 5px 1px;box-sizing:border-box;border-top:0;font-size:11px;color:#1c2530;white-space:nowrap;}
+.estimated-potential-regression-result{grid-column:5 / span 2;display:grid;grid-template-columns:72px 80px;column-gap:3px;width:155px;border:0;background:transparent;color:#5f5a31;padding:0;text-align:left;font:inherit;font-size:11px;font-weight:600;cursor:pointer;align-items:center;}
 .estimated-potential-regression-result:hover{text-decoration:underline;}
+.estimated-potential-regression-result>strong{font-variant-numeric:tabular-nums;text-align:right;}
+.estimated-potential-regression-label{font-weight:600;color:#3b3c31;text-align:left;}
 .estimated-potential-regression-result:focus-visible{outline:2px solid #6a8ea6;outline-offset:2px;border-radius:3px;}
 .regression-input-dialog{width:min(340px,88vw);max-width:340px;border:1px solid #cbd7de;border-radius:10px;padding:0;box-shadow:0 20px 55px rgba(0,0,0,.24);background:#fff;}
 .regression-input-dialog::backdrop{background:rgba(9,35,58,.32);}

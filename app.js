@@ -1307,7 +1307,7 @@
 
   function clearRegressionFrontSalesResult(){
     const node=el('regressionFrontSalesResult');
-    if(node)node.textContent='($— regression front sales)';
+    if(node){const value=el('regressionFrontSalesValue'); if(value)value.textContent='$—';}
     state.regressionFrontSales.lastEstimate=null;
     state.regressionFrontSales.lastInputs=null;
   }
@@ -5197,7 +5197,7 @@
 
   function regressionSetOutput(result){
     const node=el('regressionFrontSalesResult');
-    if(node)node.textContent=`(${regressionFormatMillions(result.estimate)} regression front sales)`;
+    if(node){const value=el('regressionFrontSalesValue'); if(value)value.textContent=regressionFormatMillions(result.estimate);}
     state.regressionFrontSales.lastEstimate=result.estimate;
     state.regressionFrontSales.lastInputs=result;
   }
