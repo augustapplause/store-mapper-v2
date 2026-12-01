@@ -1180,7 +1180,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .estimated-potential-row{display:grid;grid-template-columns:40px 12px 30px 12px 50px 80px;column-gap:3px;padding-left:5px;box-sizing:border-box;align-items:center;min-height:34px;border-bottom:1px solid #eee7bf;font-size:11px;color:#1c2530;white-space:nowrap;}
 .estimated-potential-row:last-child{border-bottom:0;}
 .estimated-potential-row>strong{font-variant-numeric:tabular-nums;text-align:right;font-weight:500;}
-.estimated-potential-value-input{width:100%;height:28px;box-sizing:border-box;border:1px solid #c7bd72;border-radius:6px;background:#fff;color:#111;padding:3px;text-align:right;font:inherit;box-sizing:border-box;font-size:12px;font-weight:600;}
+.estimated-potential-value-input{width:100%;min-width:0;height:28px;box-sizing:border-box;border:1px solid #c7bd72;border-radius:6px;background:#fff;color:#111;padding:0 !important;text-align:right;font:inherit;font-size:12px;font-weight:600;}
 .estimated-potential-value-input::-webkit-outer-spin-button,.estimated-potential-value-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .estimated-potential-value-input{-moz-appearance:textfield;}
 .estimated-potential-op{text-align:center;font-weight:700;color:#5f5a31;}
