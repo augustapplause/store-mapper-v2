@@ -149,7 +149,7 @@
     daActivationTrigger: null,
     daRefreshTimer:null, daProvinceCacheKey:null, daProvinceCache:null, daDelayMs:500, navigationDaSuppressed:false, censusShapeHandleDragActive:false, censusShapeHandlePendingReason:null,
     censusRequestId:0, censusScopeGeneration:0, censusTotalPopulation:null, searchToken:0, headerGeoRequestId:0, headerGeoTimer:null, popupQuartileDraftChanged:false, tickerMetrics:[], tickerPlaying:true, tickerOffset:0, tickerDragStart:null, tickerPointerId:null, tickerLoopWidth:0, tickerAnimationFrame:null, tickerLastTime:null, tickerSpeed:70, tickerConfigDraft:[], tickerConfigDraftSpeed:70,
-    rxSiteAnalysis:{enabled:false,modelReady:false,modelPromise:null,model:null,subject:null,overlay:null,detailMode:'density'} 
+    rxSiteAnalysis:{enabled:false,modelReady:false,modelPromise:null,model:null,subject:null,overlay:null,detailMode:'density'}, regressionFrontSales:{popup:null,lastEstimate:null,lastInputs:null,pending:false} 
   };
 
   seedEmbeddedMenuDefaults();
@@ -1305,14 +1305,23 @@
     rxCheckSurroundingUpdateUi();
   }
 
+  function clearRegressionFrontSalesResult(){
+    const node=el('regressionFrontSalesResult');
+    if(node)node.textContent='($— regression front sales)';
+    state.regressionFrontSales.lastEstimate=null;
+    state.regressionFrontSales.lastInputs=null;
+  }
+
   function setActiveGeographicCentre(latlng,{source='Map centre',label=''}={}){
     const ll=L.latLng(latlng);
     state.activeGeographicCentre={lat:ll.lat,lng:ll.lng,source,label:String(label||'')};
+    clearRegressionFrontSalesResult();
     rxSiteUpdateActiveCentreUi();
   }
 
   function clearActiveGeographicCentre(){
     state.activeGeographicCentre=null;
+    clearRegressionFrontSalesResult();
     rxSiteUpdateActiveCentreUi();
   }
 
@@ -5049,7 +5058,7 @@
     set('potentialRxTotalResult',(seniors===null||under65===null)?null:(seniors*rx65)+(under65*rxUnder65));
     const spendResult=total===null?null:total*frontSpend;
     const spendNode=el('potentialFrontSpendResult');
-    if(spendNode)spendNode.textContent=spendResult===null?'—':`$${fmtInt(spendResult)}`;
+    if(spendNode)spendNode.textContent=spendResult===null?'—':`$${(spendResult/1000000).toFixed(1)}M`;
   }
   function initEstimatedPotential(){
     const saved=loadEstimatedPotentialConfig();
@@ -5060,6 +5069,174 @@
       el(id)?.addEventListener('change',()=>{saveEstimatedPotentialConfig();updateEstimatedPotential();});
     });
     updateEstimatedPotential();
+  }
+
+
+  // ---------- FS SALES REGRESSION (ON-DEMAND) ----------
+  // Fixed model trained on the locked 9-variable candidate. The model is
+  // intentionally dormant until the user clicks the regression result.
+  const FS_REGRESSION_MODEL={
+    intercept:14.895294785980633,
+    numeric:{
+      'Gross Area (Sq. Ft.)':{mean:14353.109898107714,sd:4541.558323700474,coef:0.2067796122537975},
+      'Weekly Operating Hours':{mean:93.9697962154294,sd:17.641226702812215,coef:0.23999411554507832},
+      'Amenities 1 km':{mean:246.65211062590976,sd:379.11281912908885,coef:-0.07301342219249013},
+      'Population 2 km':{mean:40488.030567685586,sd:35730.59538687632,coef:-0.04022541728422578},
+      'Competitor Chain 1 km':{mean:3.2081513828238717,sd:2.6870313246273585,coef:-0.017651300595463923},
+      'Amenity Retail 1 km':{mean:29.66812227074236,sd:35.546663098861245,coef:0.04324808204586913},
+      'Amenity Health 1 km':{mean:38.52183406113537,sd:46.37994821098853,coef:0.1169138799579162},
+      'Competitor Grocery 1 km':{mean:1.3682678311499272,sd:1.3132558064877358,coef:-0.017204867232582754}
+    },
+    beauty:{
+      'BEAUTY BOUTIQUE':0.8188392959258785,
+      'COSM CLOSED SELL':0.41641409656682177,
+      'COSM OPEN SELL':0.5551011461550424,
+      'NO COSMETIC BULLPEN':-1.8179019633783213,
+      'PEG WALL ONLY':0.027547424730578904
+    }
+  };
+
+  function regressionBeautyColumn(){
+    return (state.headers||[]).find(h=>norm(h)==='beauty')||null;
+  }
+
+  function regressionBeautyOptions(){
+    const column=regressionBeautyColumn();
+    if(!column)return [];
+    return [...new Set((state.rows||[]).map(r=>String(r[column]??'').trim()).filter(Boolean))]
+      .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  }
+
+  function regressionDefaultBeauty(){
+    const opts=regressionBeautyOptions();
+    return opts.find(v=>norm(v)==='cosm open sell') || opts[0] || 'COSM OPEN SELL';
+  }
+
+  function regressionFormatMillions(value){
+    return Number.isFinite(value)?`$${(value/1000000).toFixed(1)}M`:'$—';
+  }
+
+  function regressionActiveProvinceCode(lat,lng){
+    const direct=provinceCodeFromText(el('headerGeography')?.textContent||'');
+    if(direct&&direct!=='Canada')return direct;
+    const csd=getCsdAtPoint(lat,lng);
+    return csd?provinceCodeFromCsdFeature(csd):null;
+  }
+
+  function regressionPrimaryCompetitorCounts(lat,lng,radiusKm=1){
+    const out={chain:0,grocery:0};
+    const candidates=secondaryProximityCandidates(lat,lng,radiusKm);
+    const origin=L.latLng(lat,lng), maxMeters=radiusKm*1000;
+    const bannerCol=secondaryColumnCandidates(state.secondaryHeaders||[],['competitor banner']);
+    const chainCol=secondaryColumnCandidates(state.secondaryHeaders||[],['competitor chain']);
+    for(const item of candidates){
+      if(!item)continue;
+      if(map.distance(origin,L.latLng(item.lat,item.lng))>maxMeters+0.001)continue;
+      const row=item.row||state.secondaryLocations[item.index]||{};
+      const banner=String(row[bannerCol]??'').trim().toUpperCase();
+      const chain=String(row[chainCol]??'').trim().toUpperCase();
+      if(chain && chain!=='IND PHARMACIES')out.chain++;
+      if(FS_REGRESSION_GROCERY_BANNERS.has(banner)||FS_REGRESSION_GROCERY_CHAINS.has(chain))out.grocery++;
+    }
+    return out;
+  }
+
+  const FS_REGRESSION_GROCERY_BANNERS=new Set(['NO FRILLS','MAXI','YIG','SAVE-ON-FOODS','SOBEYS','SAFEWAY (SOBEYS)','FRESHCO','ATLANTIC SUPERSTORE','FOOD BASICS','METRO','REAL CANADIAN SUPERSTORE','SUPER C','IGA','FOODBASICS','VALUMART','FORTINOS','LOBLAWS','T&T SUPERMARKET','COSTCO','WAL-MART','WALMART']);
+  const FS_REGRESSION_GROCERY_CHAINS=new Set(['METRO','SOBEYS','WAL-MART','COSTCO','LCL','PATTISON FOOD','CO OP','CALGARY CO-OP']);
+
+  async function calculateRegressionFrontSales({beauty,grossArea,weeklyHours}){
+    const centre=state.activeGeographicCentre;
+    if(!centre)throw new Error('Enter an address or draw a shape first.');
+    if(!state.secondarySpatialIndex||!state.secondaryLocations?.length)throw new Error('Secondary locations are required for the regression.');
+    if(!state.headerLookupReady)await loadHeaderCsdLookup();
+    const provinceCode=regressionActiveProvinceCode(centre.lat,centre.lng);
+    if(!provinceCode)throw new Error('Could not determine the active centre province.');
+    const threshold=Number(el('censusThreshold')?.value??10);
+    const boundary=turf.circle([centre.lng,centre.lat],2,{units:'kilometers',steps:360});
+    const census=await selectCensusBoundary(boundary,[provinceCode],threshold,{boundaryType:'circle',targetCircle:{lat:centre.lat,lng:centre.lng,radiusMeters:2000},shouldRender:false,provinceModes:[{provinceCode,mode:'partial'}]});
+    const population=Number(census?.aggregate?.totalPopulation||0);
+    const amenities=await calculateAmenityProfile(centre.lat,centre.lng,1);
+    const competitors=regressionPrimaryCompetitorCounts(centre.lat,centre.lng,1);
+    const inputs={
+      'Gross Area (Sq. Ft.)':Number(grossArea),
+      'Weekly Operating Hours':Number(weeklyHours),
+      'Amenities 1 km':Number(amenities?.total||0),
+      'Population 2 km':population,
+      'Competitor Chain 1 km':competitors.chain,
+      'Amenity Retail 1 km':Number(amenities?.retail||0),
+      'Amenity Health 1 km':Number(amenities?.health||0),
+      'Competitor Grocery 1 km':competitors.grocery
+    };
+    let logSales=FS_REGRESSION_MODEL.intercept;
+    for(const [key,spec] of Object.entries(FS_REGRESSION_MODEL.numeric)){
+      const value=Number(inputs[key]);
+      logSales += spec.coef*((value-spec.mean)/spec.sd);
+    }
+    logSales += Number(FS_REGRESSION_MODEL.beauty[String(beauty||'').trim().toUpperCase()]||0);
+    const estimate=Math.exp(logSales);
+    return {estimate,inputs,beauty:String(beauty||'').trim(),centre:{...centre},provinceCode};
+  }
+
+  function regressionPopupMarkup(){
+    const beauty=state.rxSiteAnalysis?.regressionInputs?.beauty || regressionDefaultBeauty();
+    const gross=state.rxSiteAnalysis?.regressionInputs?.grossArea ?? 16000;
+    const hours=state.rxSiteAnalysis?.regressionInputs?.weeklyHours ?? 98;
+    const options=regressionBeautyOptions();
+    const optionList=options.map(v=>`<option value="${esc(v)}" ${v===beauty?'selected':''}>${esc(v)}</option>`).join('');
+    return `<div class="regression-popup-card">
+      <div class="regression-popup-head"><div><strong id="regressionInputDialogTitle">Regression Front Sales</strong><div class="regression-popup-subtitle">Enter proposed store characteristics</div></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div>
+      <div class="regression-popup-body">
+        <label>Cosmetics<select id="regressionBeautyInput">${optionList||`<option value="COSM OPEN SELL" selected>COSM OPEN SELL</option>`}</select></label>
+        <label>Gross Sq. Ft.<input id="regressionGrossAreaInput" type="text" inputmode="numeric" value="${esc(gross.toLocaleString('en-CA'))}"></label>
+        <label>Weekly Hours<input id="regressionWeeklyHoursInput" type="text" inputmode="numeric" value="${esc(String(hours))}"></label>
+        <div id="regressionPopupError" class="regression-popup-error" role="alert" hidden></div>
+        <div class="regression-popup-actions"><button type="button" class="secondary" id="regressionPopupCancel">Cancel</button><button type="button" id="regressionPopupEstimate">Estimate</button></div>
+      </div>
+    </div>`;
+  }
+
+  function regressionSetOutput(result){
+    const node=el('regressionFrontSalesResult');
+    if(node)node.textContent=`(${regressionFormatMillions(result.estimate)} regression front sales)`;
+    state.regressionFrontSales.lastEstimate=result.estimate;
+    state.regressionFrontSales.lastInputs=result;
+  }
+
+  function openRegressionPopup(){
+    const dialog=el('regressionInputDialog');
+    if(!dialog)return;
+    dialog.innerHTML=regressionPopupMarkup();
+    const close=()=>dialog.close();
+    dialog.querySelector('.regression-popup-close')?.addEventListener('click',close);
+    dialog.querySelector('#regressionPopupCancel')?.addEventListener('click',close);
+    dialog.querySelector('#regressionPopupEstimate')?.addEventListener('click',async()=>{
+      const errorNode=dialog.querySelector('#regressionPopupError');
+      const beauty=dialog.querySelector('#regressionBeautyInput')?.value||regressionDefaultBeauty();
+      const gross=Number(String(dialog.querySelector('#regressionGrossAreaInput')?.value||'').replace(/,/g,''));
+      const hours=Number(String(dialog.querySelector('#regressionWeeklyHoursInput')?.value||'').replace(/,/g,''));
+      if(!Number.isFinite(gross)||gross<=0||!Number.isFinite(hours)||hours<=0){if(errorNode){errorNode.textContent='Enter valid gross square feet and weekly hours.';errorNode.hidden=false;}return;}
+      if(!state.activeGeographicCentre){if(errorNode){errorNode.textContent='Enter an address or draw a shape first.';errorNode.hidden=false;}return;}
+      const button=dialog.querySelector('#regressionPopupEstimate');
+      button.disabled=true; if(errorNode){errorNode.hidden=true;errorNode.textContent='';}
+      try{
+        state.rxSiteAnalysis.regressionInputs={beauty,grossArea:gross,weeklyHours:hours};
+        const result=await calculateRegressionFrontSales({beauty,grossArea:gross,weeklyHours:hours});
+        regressionSetOutput(result);close();
+      }catch(err){if(errorNode){errorNode.textContent=String(err?.message||err);errorNode.hidden=false;}}
+      finally{button.disabled=false;}
+    });
+    dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();},{once:true});
+    if(typeof dialog.showModal==='function')dialog.showModal();
+  }
+
+  function initRegressionFrontSales(){
+    const node=el('regressionFrontSalesResult');
+    if(!node||node.dataset.bound)return;
+    node.dataset.bound='1';
+    node.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openRegressionPopup();});
+    node.setAttribute('role','button');
+    node.setAttribute('tabindex','0');
+    node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openRegressionPopup();}});
   }
 
   function updateCensusPopulationSummary(aggregate) {
@@ -6790,6 +6967,7 @@
   el('leftPanelToggle').addEventListener('click',()=>setLeftPanelCollapsed(!state.leftPanelCollapsed));
   wireCensusAmenityCategoryButtons();
   initEstimatedPotential();
+  initRegressionFrontSales();
   rxCheckSurroundingWire();
   el('censusThreshold').addEventListener('change',()=>{state.filterCensusCache=new WeakMap();state.popupQuartileDistributionCache.clear();state.popupCensusCache.clear();scheduleCensusQuery(null,'threshold change');});
   el('censusDelay')?.addEventListener('change',()=>{ state.daDelayMs=getDaDelayMs(); });
