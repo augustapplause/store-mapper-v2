@@ -1,4 +1,4 @@
-/* Store Explorer - v1.387
+/* Store Explorer - v1.388
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -3338,7 +3338,7 @@
     const scopeCount=(state.selectedRows||[]).length;
     const tools=`<button type="button" class="subject-dist-bucket-btn" data-bucket-delta="-1" aria-label="Decrease buckets">−</button><span class="subject-dist-bucket-count">${state.subjectDistributionBuckets}</span><button type="button" class="subject-dist-bucket-btn" data-bucket-delta="1" aria-label="Increase buckets">+</button><button type="button" class="subject-dist-popup-close" aria-label="Close">×</button>`;
     if(!data.points.length){
-      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${state.subjectDistributionBuckets} buckets</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-popup-empty">${subjectHasInternal(metric.formula)?'Catchment-level metrics do not have a store-level distribution.':'No numeric values available in the Subjects scope.'}</div>`;
+      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${state.subjectDistributionBuckets} buckets</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-popup-body"><div class="subject-dist-popup-empty">${subjectHasInternal(metric.formula)?'Catchment-level metrics do not have a store-level distribution.':'No numeric values available in the Subjects scope.'}</div></div>`;
     }else{
       const maxCount=Math.max(...data.bins.map(b=>b.count),1);
       const active=state.subjectDistributionSelection;
@@ -3347,7 +3347,7 @@
         const isActive=!!active && active.rowIndex===rowIndex && active.key===b.key;
         return `<button type="button" class="subject-dist-bar-row${isActive?' active-subject-dist-bar':''}" data-subject-dist-key="${esc(b.key)}" aria-pressed="${isActive?'true':'false'}" title="${esc(b.label)}: ${b.count} stores"><span class="subject-dist-label">${esc(b.label)}</span><span class="subject-dist-track"><span class="subject-dist-fill" style="width:${pct}%"></span></span><strong>${b.count}</strong></button>`;
       }).join('');
-      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${scopeCount.toLocaleString()} stores</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-chart" aria-label="Distribution histogram for ${title}">${bars}</div><div class="subject-dist-popup-foot">${data.points.length.toLocaleString()} numeric observations · ${state.subjectDistributionBuckets} buckets</div>`;
+      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${scopeCount.toLocaleString()} stores</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-popup-body"><div class="subject-dist-chart" aria-label="Distribution histogram for ${title}">${bars}</div><div class="subject-dist-popup-foot">${data.points.length.toLocaleString()} numeric observations · ${state.subjectDistributionBuckets} buckets</div></div>`;
     }
     ensureSubjectDistributionResizeHandle(popup.card);
     popup.card.querySelectorAll('.subject-dist-bucket-btn').forEach(btn=>btn.addEventListener('click',()=>{
@@ -6097,7 +6097,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.387.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.388.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
@@ -7039,7 +7039,10 @@
   setupTicker();
   loadHelpConfig();
   el('helpConfigBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openHelpConfig();});
-  el('helpExportDefaults').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();exportMenuDefaults();});
+  if(new URLSearchParams(window.location.search).has('exportsettings')){
+    el('helpExportDefaults').classList.remove('hidden');
+    el('helpExportDefaults').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();exportMenuDefaults();});
+  }
   el('helpApply').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();applyHelpConfig();});
   el('helpReset').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();state.helpConfig={...HELP_DEFAULTS};renderHelpConfig();});
   applyAllHelpTooltips();

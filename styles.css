@@ -1556,7 +1556,9 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .subject-dist-popup-tools,.subject-dist-popup-tools button{cursor:pointer;}
 .subject-dist-resize-handle{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;touch-action:none;z-index:5;}
 .subject-dist-resize-handle::before{content:'';position:absolute;right:2px;bottom:2px;width:10px;height:10px;background:linear-gradient(135deg,transparent 0 52%,rgba(90,105,120,.55) 53% 58%,transparent 59% 68%,rgba(90,105,120,.55) 69% 74%,transparent 75%);}
-.subject-distribution-popup{overflow:auto;}
+.subject-distribution-popup{display:flex;flex-direction:column;overflow:hidden;}
+.subject-dist-popup-head{flex:0 0 auto;}
+.subject-dist-popup-body{flex:1 1 auto;min-height:0;overflow:auto;}
 
 .filter-dialog-header{align-items:flex-start;gap:18px}.filter-dialog-header>div:first-child{min-width:0;flex:1 1 auto}.filter-source-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-top:1px}.filter-source-controls label{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.filter-source-controls select{min-width:190px;max-width:260px;height:34px}
 @media (max-width:760px){.filter-source-controls{width:100%;margin-top:8px}.filter-source-controls select{flex:1;min-width:0;max-width:none}.filter-dialog-header{flex-wrap:wrap}}
@@ -1583,7 +1585,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.387: compact Subjects header, opaque sticky headings and aligned metrics. */
+/* v1.388: compact Subjects header, opaque sticky headings and aligned metrics. */
 .subject-box{min-width:0;max-width:100%;position:relative;}
 .subject-box .box-title{font-size:16px!important;font-weight:600!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;padding:0;isolation:isolate;}
