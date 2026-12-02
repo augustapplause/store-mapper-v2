@@ -1,4 +1,4 @@
-/* Store Explorer - v1.384
+/* Store Explorer - v1.385
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -3006,7 +3006,7 @@
   }
   function updateSelectionPanels(){
     const {bins1,bins2,dist1,dist2}=getRefreshDistributionBins();
-    updateKpis();updateSubjects();updateGroups();updateDistribution(bins1,bins2);updateSelectedStoresList();refreshMarkerStyles(dist1,dist2);renderTicker();
+    updateSubjects();updateGroups();updateDistribution(bins1,bins2);updateSelectedStoresList();refreshMarkerStyles(dist1,dist2);renderTicker();
   }
   function updateSelection(){
     state.viewportSelectedRows=getViewportSelectedRows();
@@ -3026,32 +3026,6 @@
       : type==='canada' ? 'Canada'
       : type==='province' ? String(state.censusScope?.name || state.censusGeoSelection?.name || 'Province')
       : 'viewport';
-  }
-  function updateKpiScopeLabel(){
-    const scopeEl=el('kpiScopeLabel');
-    if(scopeEl) scopeEl.textContent=metricScopeLabel();
-  }
-  function updateKpis(){
-    updateKpiScopeLabel();
-    const rows=state.selectedRows,c=state.columns,e=c.ebit,s=c.sales;
-    el('kpiStores').textContent=rows.length.toLocaleString();
-    const salesVals=s?rows.map(r=>toNumber(r[s])).filter(v=>v!==null):[];
-    const ebitVals=e?rows.map(r=>toNumber(r[e])).filter(v=>v!==null):[];
-    const totalSales=salesVals.length?salesVals.reduce((a,b)=>a+b,0):NaN;
-    const totalEbit=ebitVals.length?ebitVals.reduce((a,b)=>a+b,0):NaN;
-    el('kpiTotalSales').textContent=fmtThousands(totalSales);
-    el('kpiTotalEbit').textContent=fmtThousands(totalEbit);
-    el('kpiTotalEbitMargin').textContent=Number.isFinite(totalEbit)&&Number.isFinite(totalSales)&&totalSales!==0?`${(totalEbit/totalSales*100).toFixed(1)}%`:'—';
-    if(!e){el('kpiSuccess').textContent='—';el('kpiAvgEbit').textContent='—';}
-    else if(!ebitVals.length){el('kpiSuccess').textContent='—';el('kpiAvgEbit').textContent='—';}
-    else {
-      el('kpiSuccess').textContent=fmtPct(ebitVals.filter(v=>v>0).length/ebitVals.length);
-      el('kpiAvgEbit').textContent=fmtMoney(avg(ebitVals));
-    }
-    const censusTotal = state.censusTotalPopulation;
-    el('kpiSalesPerPopulation').textContent = Number.isFinite(totalSales) && Number.isFinite(censusTotal) && censusTotal > 0
-      ? `$${fmtInt(Math.round(totalSales / censusTotal))}`
-      : '—';
   }
   function avg(vals){return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:NaN;}
   function median(vals){if(!vals.length)return NaN;const a=[...vals].sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2;}
@@ -3077,7 +3051,9 @@
     return state.subjectDistributionPopup;
   }
   function bindSubjectWindowPointer(card){
-    card.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
+    const head=card.querySelector('.section-title-row');
+    if(head)head.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
+    else card.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
     card.addEventListener('pointermove',subjectDistributionPointerMove,{passive:false});
     card.addEventListener('pointerup',subjectDistributionPointerUp,{passive:false});
     card.addEventListener('pointercancel',subjectDistributionPointerUp,{passive:false});
@@ -3135,7 +3111,7 @@
     applySubjectDistributionWindow({left,top,width:rect.width,height:rect.height});
   }
   function subjectDistributionPointerDown(e){
-    const card=e.currentTarget;if(!card||e.button!==0||state.subjectDistributionPointer.mode)return;
+    const card=e.currentTarget.closest('.subject-distribution-popup, .subjects-floating');if(!card||e.button!==0||state.subjectDistributionPointer.mode)return;
     const handle=e.target.closest('.subject-dist-resize-handle');
     const head=e.target.closest('.subject-dist-popup-head, .subjects-floating .section-title-row');
     if(!handle && !head)return;
@@ -3155,6 +3131,7 @@
     const p=state.subjectDistributionPointer;if(!p.mode||p.card!==e.currentTarget)return;
     if(Number.isFinite(e.pointerId)&&p.pointerId!==e.pointerId)return;
     state.subjectDistributionPointer={mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0};
+    if(p.card.hasPointerCapture(p.pointerId))p.card.releasePointerCapture(p.pointerId);
     e.preventDefault();e.stopPropagation();
   }
   function ensureSubjectDistributionResizeHandle(card,label='Resize distribution window'){
@@ -3166,6 +3143,7 @@
     handle.setAttribute('aria-label',label);
     handle.setAttribute('role','presentation');
     card.appendChild(handle);
+    if(card.id==='subjectsBox')handle.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
   }
   function bindSubjectsPopout(){
     const card=el('subjectsBox'),button=el('subjectsPopout');
@@ -3173,6 +3151,7 @@
     card.before(anchor);
     bindSubjectWindowPointer(card);
     ensureSubjectDistributionResizeHandle(card,'Resize Subjects window');
+    el('subjectsSummary').addEventListener('wheel',e=>{if(card.classList.contains('subjects-floating'))e.stopPropagation();},{passive:true});
     button.addEventListener('click',()=>{
       if(card.classList.contains('subjects-floating')){
         anchor.after(card);
@@ -5291,11 +5270,10 @@
     el('censusSeniors').innerHTML = censusValueWithShare(totals.population65Plus, totals.totalPopulation);
     el('censusForty').innerHTML = censusValueWithShare(totals.population40Plus, totals.totalPopulation);
     el('censusVisibleMinority').innerHTML = censusValueWithShare(totals.visibleMinorityPopulation, totals.totalPopulation);
-    const storeCount = Number(el('kpiStores')?.textContent?.replace(/,/g,'').trim()) || 0;
+    const storeCount = state.selectedRows.length;
     el('censusPopPerStore').textContent = censusGeoScopeType() ? '—' : (storeCount > 0 ? fmtInt(Math.round(totals.totalPopulation / storeCount)) : '—');
     el('censusHouseholdIncome').textContent = totals.totalHouseholds > 0 ? `$${fmtInt(Math.round(totals.incomeWeighted / totals.totalHouseholds))}` : '—';
     updateEstimatedPotential();
-    updateKpis();
     if(state.subjectTable)renderSubjectTableOutput();
   }
   function resetCensusPopulationSummary() {
@@ -5309,7 +5287,6 @@
     el('censusPopPerStore').textContent = '—';
     el('censusHouseholdIncome').textContent = '—';
     updateEstimatedPotential();
-    el('kpiSalesPerPopulation').textContent = '—';
     if(state.subjectTable)renderSubjectTableOutput();
   }
 
