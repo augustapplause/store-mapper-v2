@@ -1581,10 +1581,10 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.381: Subjects-only typography and intrinsic-width scrolling. */
+/* v1.382: Subjects-only typography and intrinsic-width scrolling. */
 .subject-box{min-width:0;max-width:100%;}
 .subject-box .box-title{font-weight:700!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;}
 .subject-box #subjectsSummary .subject-table{width:max-content;min-width:100%;table-layout:auto;font-size:16px;}
-.subject-box #subjectsSummary .subject-table td{white-space:nowrap;font-size:16px;font-weight:700!important;}
+.subject-box #subjectsSummary .subject-table td{white-space:nowrap;font-size:16px;font-weight:500!important;}
 .subject-box #subjectsSummary .subject-name-button{white-space:nowrap;font-size:16px;font-weight:700;}
