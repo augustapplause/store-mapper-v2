@@ -1566,7 +1566,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .estimated-potential-regression-result{grid-column:5 / span 2;display:grid;grid-template-columns:50px 80px;column-gap:3px;width:133px;border:0;background:transparent;color:#5f5a31;padding:0;text-align:left;font:inherit;font-size:11px;font-weight:500;cursor:pointer;align-items:center;}
 .estimated-potential-regression-result:hover{text-decoration:underline;}
 .estimated-potential-regression-result>strong{font-variant-numeric:tabular-nums;text-align:right;font-weight:500;}
-.estimated-potential-regression-label{font-weight:500;color:#3b3c31;text-align:left;}
+.estimated-potential-regression-label{font-weight:500;color:#c62828;text-align:left;}
 .estimated-potential-regression-result:focus-visible{outline:2px solid #6a8ea6;outline-offset:2px;border-radius:3px;}
 .regression-input-dialog{width:min(340px,88vw);max-width:340px;border:1px solid #cbd7de;border-radius:10px;padding:0;box-shadow:0 20px 55px rgba(0,0,0,.24);background:#fff;}
 .regression-input-dialog::backdrop{background:rgba(9,35,58,.32);}
@@ -1585,7 +1585,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.388: compact Subjects header, opaque sticky headings and aligned metrics. */
+/* v1.389: compact Subjects header, opaque sticky headings and aligned metrics. */
 .subject-box{min-width:0;max-width:100%;position:relative;}
 .subject-box .box-title{font-size:16px!important;font-weight:600!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;padding:0;isolation:isolate;}
@@ -1606,3 +1606,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .subjects-floating .section-title-row{flex:0 0 auto;cursor:move;user-select:none;touch-action:none;}
 .subject-box.subjects-floating #subjectsSummary{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain;touch-action:pan-x pan-y;}
 .subjects-floating>.subject-dist-resize-handle{display:block;}
+
+/* v1.389: mature-store regression v2 and stronger clickable regression label. */
+.regression-checkbox-row{display:flex !important;grid-template-columns:none !important;justify-content:space-between;align-items:center;gap:10px;}
+.regression-checkbox-row input{width:18px !important;height:18px !important;accent-color:#c62828;}

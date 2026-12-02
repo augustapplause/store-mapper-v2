@@ -1,4 +1,4 @@
-/* Store Explorer - v1.388
+/* Store Explorer - v1.389
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -5096,26 +5096,36 @@
 
 
   // ---------- FS SALES REGRESSION (ON-DEMAND) ----------
-  // Fixed model trained on the locked 9-variable candidate. The model is
-  // intentionally dormant until the user clicks the regression result.
+  // Mature-store model: all stores with Tranche = "New 25" were excluded from
+  // training because their 2025 sales are not yet a mature run-rate signal.
+  // Production v2 adds only objective site-context variables that survived the
+  // final validation: Regional Major Mall, Community/Recreation amenities, and
+  // 2 km population asymmetry. Population 2 km remains a core predictor.
   const FS_REGRESSION_MODEL={
-    intercept:14.895294785980633,
+    version:'v2-mature-1347',
+    exclusionTranche:'NEW 25',
+    intercept:14.940119832892625,
     numeric:{
-      'Gross Area (Sq. Ft.)':{mean:14353.109898107714,sd:4541.558323700474,coef:0.2067796122537975},
-      'Weekly Operating Hours':{mean:93.9697962154294,sd:17.641226702812215,coef:0.23999411554507832},
-      'Amenities 1 km':{mean:246.65211062590976,sd:379.11281912908885,coef:-0.07301342219249013},
-      'Population 2 km':{mean:40488.030567685586,sd:35730.59538687632,coef:-0.04022541728422578},
-      'Competitor Chain 1 km':{mean:3.2081513828238717,sd:2.6870313246273585,coef:-0.017651300595463923},
-      'Amenity Retail 1 km':{mean:29.66812227074236,sd:35.546663098861245,coef:0.04324808204586913},
-      'Amenity Health 1 km':{mean:38.52183406113537,sd:46.37994821098853,coef:0.1169138799579162},
-      'Competitor Grocery 1 km':{mean:1.3682678311499272,sd:1.3132558064877358,coef:-0.017204867232582754}
+      'Gross Area (Sq. Ft.)':{mean:14325.152932442465,sd:4559.62258891025,coef:0.24602900631929903},
+      'Weekly Operating Hours':{mean:93.89420935412026,sd:17.933343437699044,coef:0.2565108228627706},
+      'Amenities 1 km':{mean:246.60356347438753,sd:375.5119448364384,coef:0.025671348635050748},
+      'Population 2 km':{mean:40445.66295471418,sd:35470.26542842213,coef:-0.040262081189214496},
+      'Competitor Chain 1 km':{mean:3.214550853749072,sd:2.680318821586352,coef:-0.02210264986136015},
+      'Amenity Retail 1 km':{mean:29.688938381588716,sd:35.39287050019282,coef:0.016145283418175286},
+      'Amenity Health 1 km':{mean:38.69265033407572,sd:46.312603908661025,coef:0.022828080489941494},
+      'Competitor Grocery 1 km':{mean:1.3674832962138084,sd:1.3160805932650712,coef:-0.020599478006098244},
+      'Community & Recreation 1 km':{mean:82.68968077208612,sd:97.17853477902727,coef:0.031025395927052134},
+      'Population Asymmetry 2 km':{mean:2.785214109662474,sd:3.4710931100095497,coef:-0.014108949062952273}
+    },
+    categorical:{
+      'REGIONAL MAJOR MALL':0.47805991555553273
     },
     beauty:{
-      'BEAUTY BOUTIQUE':0.8188392959258785,
-      'COSM CLOSED SELL':0.41641409656682177,
-      'COSM OPEN SELL':0.5551011461550424,
-      'NO COSMETIC BULLPEN':-1.8179019633783213,
-      'PEG WALL ONLY':0.027547424730578904
+      'BEAUTY BOUTIQUE':0.7082947990154784,
+      'COSM CLOSED SELL':0.4141447255550065,
+      'COSM OPEN SELL':0.5550865148921434,
+      'NO COSMETIC BULLPEN':-1.7264661209775767,
+      'PEG WALL ONLY':0.04894008151494659
     }
   };
 
@@ -5167,7 +5177,44 @@
   const FS_REGRESSION_GROCERY_BANNERS=new Set(['NO FRILLS','MAXI','YIG','SAVE-ON-FOODS','SOBEYS','SAFEWAY (SOBEYS)','FRESHCO','ATLANTIC SUPERSTORE','FOOD BASICS','METRO','REAL CANADIAN SUPERSTORE','SUPER C','IGA','FOODBASICS','VALUMART','FORTINOS','LOBLAWS','T&T SUPERMARKET','COSTCO','WAL-MART','WALMART']);
   const FS_REGRESSION_GROCERY_CHAINS=new Set(['METRO','SOBEYS','WAL-MART','COSTCO','LCL','PATTISON FOOD','CO OP','CALGARY CO-OP']);
 
-  async function calculateRegressionFrontSales({beauty,grossArea,weeklyHours}){
+  function regressionSectorBoundary(center,radiusKm,startBearing,endBearing,steps=90){
+    const rings=[[center.lng,center.lat]];
+    const span=endBearing-startBearing;
+    for(let i=0;i<=steps;i++){
+      const bearing=startBearing+span*(i/steps);
+      const p=rxCheckSurroundingDestination(center,radiusKm*1000,bearing);
+      rings.push([p.lng,p.lat]);
+    }
+    rings.push([center.lng,center.lat]);
+    return turf.polygon([rings]);
+  }
+
+  async function regressionPopulationAsymmetry(lat,lng,radiusKm=2){
+    const centre={lat,lng};
+    const provinceCode=regressionActiveProvinceCode(lat,lng);
+    if(!provinceCode)throw new Error('Could not determine the active centre province for population asymmetry.');
+    const threshold=Number(el('censusThreshold')?.value??10);
+    const sectors=[
+      {key:'north',start:-45,end:45},
+      {key:'east',start:45,end:135},
+      {key:'south',start:135,end:225},
+      {key:'west',start:225,end:315}
+    ];
+    const totals={north:0,east:0,south:0,west:0};
+    for(const sector of sectors){
+      const boundary=regressionSectorBoundary(centre,radiusKm,sector.start,sector.end,90);
+      const candidates=candidateProvinceCodesFromGeography(boundary);
+      if(!candidates.length)continue;
+      const provinceModes=candidates.map(code=>({provinceCode:code,mode:'partial'}));
+      const result=await selectCensusBoundary(boundary,candidates,threshold,{provinceModes,shouldRender:false,boundaryType:'polygon'});
+      totals[sector.key]=Number(result?.aggregate?.totalPopulation||0);
+    }
+    const safe=(a,b)=>Math.abs(Math.log((Number(a)||0)+1)-Math.log((Number(b)||0)+1));
+    const asymmetry=safe(totals.east,totals.west)+safe(totals.north,totals.south);
+    return {totals,asymmetry};
+  }
+
+  async function calculateRegressionFrontSales({beauty,grossArea,weeklyHours,regionalMajorMall=false}){
     const centre=state.activeGeographicCentre;
     if(!centre)throw new Error('Enter an address or draw a shape first.');
     if(!state.secondarySpatialIndex||!state.secondaryLocations?.length)throw new Error('Secondary locations are required for the regression.');
@@ -5180,6 +5227,7 @@
     const population=Number(census?.aggregate?.totalPopulation||0);
     const amenities=await calculateAmenityProfile(centre.lat,centre.lng,1);
     const competitors=regressionPrimaryCompetitorCounts(centre.lat,centre.lng,1);
+    const asymmetryResult=await regressionPopulationAsymmetry(centre.lat,centre.lng,2);
     const inputs={
       'Gross Area (Sq. Ft.)':Number(grossArea),
       'Weekly Operating Hours':Number(weeklyHours),
@@ -5188,7 +5236,9 @@
       'Competitor Chain 1 km':competitors.chain,
       'Amenity Retail 1 km':Number(amenities?.retail||0),
       'Amenity Health 1 km':Number(amenities?.health||0),
-      'Competitor Grocery 1 km':competitors.grocery
+      'Competitor Grocery 1 km':competitors.grocery,
+      'Community & Recreation 1 km':Number(amenities?.community||0),
+      'Population Asymmetry 2 km':Number(asymmetryResult?.asymmetry||0)
     };
     let logSales=FS_REGRESSION_MODEL.intercept;
     for(const [key,spec] of Object.entries(FS_REGRESSION_MODEL.numeric)){
@@ -5196,14 +5246,16 @@
       logSales += spec.coef*((value-spec.mean)/spec.sd);
     }
     logSales += Number(FS_REGRESSION_MODEL.beauty[String(beauty||'').trim().toUpperCase()]||0);
+    if(regionalMajorMall)logSales += Number(FS_REGRESSION_MODEL.categorical['REGIONAL MAJOR MALL']||0);
     const estimate=Math.exp(logSales);
-    return {estimate,inputs,beauty:String(beauty||'').trim(),centre:{...centre},provinceCode};
+    return {estimate,inputs,beauty:String(beauty||'').trim(),regionalMajorMall:!!regionalMajorMall,centre:{...centre},provinceCode};
   }
 
   function regressionPopupMarkup(){
     const beauty=state.rxSiteAnalysis?.regressionInputs?.beauty || regressionDefaultBeauty();
     const gross=state.rxSiteAnalysis?.regressionInputs?.grossArea ?? 16000;
     const hours=state.rxSiteAnalysis?.regressionInputs?.weeklyHours ?? 98;
+    const regionalMajorMall=!!state.rxSiteAnalysis?.regressionInputs?.regionalMajorMall;
     const options=regressionBeautyOptions();
     const optionList=options.map(v=>`<option value="${esc(v)}" ${v===beauty?'selected':''}>${esc(v)}</option>`).join('');
     return `<div class="regression-popup-card">
@@ -5212,6 +5264,7 @@
         <label>Cosmetics<select id="regressionBeautyInput">${optionList||`<option value="COSM OPEN SELL" selected>COSM OPEN SELL</option>`}</select></label>
         <label>Gross Sq. Ft.<input id="regressionGrossAreaInput" type="text" inputmode="numeric" value="${esc(gross.toLocaleString('en-CA'))}"></label>
         <label>Weekly Hours<input id="regressionWeeklyHoursInput" type="text" inputmode="numeric" value="${esc(String(hours))}"></label>
+        <label class="regression-checkbox-row"><span>Regional Major Mall</span><input id="regressionRegionalMallInput" type="checkbox" ${regionalMajorMall?'checked':''}></label>
         <div id="regressionPopupError" class="regression-popup-error" role="alert" hidden></div>
         <div class="regression-popup-actions"><button type="button" class="secondary" id="regressionPopupCancel">Cancel</button><button type="button" id="regressionPopupEstimate">Estimate</button></div>
       </div>
@@ -5237,13 +5290,14 @@
       const beauty=dialog.querySelector('#regressionBeautyInput')?.value||regressionDefaultBeauty();
       const gross=Number(String(dialog.querySelector('#regressionGrossAreaInput')?.value||'').replace(/,/g,''));
       const hours=Number(String(dialog.querySelector('#regressionWeeklyHoursInput')?.value||'').replace(/,/g,''));
+      const regionalMajorMall=!!dialog.querySelector('#regressionRegionalMallInput')?.checked;
       if(!Number.isFinite(gross)||gross<=0||!Number.isFinite(hours)||hours<=0){if(errorNode){errorNode.textContent='Enter valid gross square feet and weekly hours.';errorNode.hidden=false;}return;}
       if(!state.activeGeographicCentre){if(errorNode){errorNode.textContent='Enter an address or draw a shape first.';errorNode.hidden=false;}return;}
       const button=dialog.querySelector('#regressionPopupEstimate');
       button.disabled=true; if(errorNode){errorNode.hidden=true;errorNode.textContent='';}
       try{
-        state.rxSiteAnalysis.regressionInputs={beauty,grossArea:gross,weeklyHours:hours};
-        const result=await calculateRegressionFrontSales({beauty,grossArea:gross,weeklyHours:hours});
+        state.rxSiteAnalysis.regressionInputs={beauty,grossArea:gross,weeklyHours:hours,regionalMajorMall};
+        const result=await calculateRegressionFrontSales({beauty,grossArea:gross,weeklyHours:hours,regionalMajorMall});
         regressionSetOutput(result);close();
       }catch(err){if(errorNode){errorNode.textContent=String(err?.message||err);errorNode.hidden=false;}}
       finally{button.disabled=false;}
@@ -6097,7 +6151,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.388.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.389.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
