@@ -1583,7 +1583,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.385: compact Subjects header, opaque sticky headings and aligned metrics. */
+/* v1.387: compact Subjects header, opaque sticky headings and aligned metrics. */
 .subject-box{min-width:0;max-width:100%;position:relative;}
 .subject-box .box-title{font-size:16px!important;font-weight:600!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;padding:0;isolation:isolate;}

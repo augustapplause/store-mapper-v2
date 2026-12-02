@@ -1,4 +1,4 @@
-/* Store Explorer - v1.385
+/* Store Explorer - v1.387
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -6078,6 +6078,30 @@
     saveHelpConfig(); el('helpConfigDialog').close();
   }
 
+  // Export only known app configuration keys, never workbook data or unrelated site storage.
+  function exportMenuDefaults(){
+    try{
+      const keys=[HELP_STORAGE_KEY,SUBJECT_STORAGE_KEY,SECONDARY_POPUP_STORAGE_KEY,SECONDARY_HOVER_STORAGE_KEY,
+        POPUP_HEADER_STORAGE_KEY,POPUP_STORAGE_KEY,POPUP_TICKER_STORAGE_KEY,TICKER_STORAGE_KEY,
+        MARKER_ANIMATION_STORAGE_KEY,MARKER_CONFIG_STORAGE_KEY,POPUP_TABS_STORAGE_KEY,
+        SELECTED_STORES_STORAGE_KEY,ESTIMATED_POTENTIAL_STORAGE_KEY];
+      const preset={};
+      for(const key of keys){
+        let raw=localStorage.getItem(key);
+        if(raw===null && key===TICKER_STORAGE_KEY){for(const oldKey of TICKER_OLD_STORAGE_KEYS){raw=localStorage.getItem(oldKey);if(raw!==null)break;}}
+        if(raw===null)continue; // Missing keys retain the app's normal built-in fallback.
+        preset[key]=key===SECONDARY_HOVER_STORAGE_KEY?raw:JSON.parse(raw);
+      }
+      // Include current help editor text without committing edits to browser storage.
+      preset[HELP_STORAGE_KEY]={...state.helpConfig};
+      document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
+      const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.387.json';
+      document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
+  }
+
   function setupTicker(){
     loadTickerConfig();
     renderTicker();
@@ -6926,8 +6950,6 @@
   });
   map.on('zoomend',()=>{ refreshMunicipalityLabels(); hideUnifiedHover(); });
   window.addEventListener('resize',()=>{map.invalidateSize(false);updateSelection();refreshMunicipalityLabels();});
-  window.addEventListener('resize',()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card);});
-  window.addEventListener('scroll',()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card);},true);
 
   el('selectedStoresBtn').addEventListener('click',()=>{renderSelectedStoresConfig(el('selectedStoresSearch').value);el('selectedStoresDialog').showModal();});
   el('selectedStoresSearch').addEventListener('input',e=>renderSelectedStoresConfig(e.target.value));
@@ -7017,6 +7039,7 @@
   setupTicker();
   loadHelpConfig();
   el('helpConfigBtn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openHelpConfig();});
+  el('helpExportDefaults').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();exportMenuDefaults();});
   el('helpApply').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();applyHelpConfig();});
   el('helpReset').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();state.helpConfig={...HELP_DEFAULTS};renderHelpConfig();});
   applyAllHelpTooltips();
