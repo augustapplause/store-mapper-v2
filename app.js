@@ -1,4 +1,4 @@
-/* Store Explorer - v1.367
+/* Store Explorer - v1.383
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -3019,15 +3019,17 @@
     state.selectionUpdateFrame=requestAnimationFrame(()=>{state.selectionUpdateFrame=null;updateSelection();});
   }
   function fmtThousands(v){return Number.isFinite(v)?Math.round(v/1000).toLocaleString('en-CA'):'—';}
-  function updateKpiScopeLabel(){
+  function metricScopeLabel(){
     const type=metricSelectionScope();
-    const scopeLabel=type==='circle' ? 'Circle'
+    return type==='circle' ? 'Circle'
       : type==='box' ? 'Box'
       : type==='canada' ? 'Canada'
       : type==='province' ? String(state.censusScope?.name || state.censusGeoSelection?.name || 'Province')
       : 'viewport';
+  }
+  function updateKpiScopeLabel(){
     const scopeEl=el('kpiScopeLabel');
-    if(scopeEl) scopeEl.textContent=scopeLabel;
+    if(scopeEl) scopeEl.textContent=metricScopeLabel();
   }
   function updateKpis(){
     updateKpiScopeLabel();
@@ -3069,14 +3071,17 @@
     layer.appendChild(card);
     document.body.appendChild(layer);
     layer.addEventListener('click',e=>{if(e.target===layer)closeSubjectDistribution();});
+    bindSubjectWindowPointer(card);
+    window.addEventListener('resize',()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card,true);},{passive:true});
+    state.subjectDistributionPopup={layer,card};
+    return state.subjectDistributionPopup;
+  }
+  function bindSubjectWindowPointer(card){
     card.addEventListener('pointerdown',subjectDistributionPointerDown,{passive:false});
     card.addEventListener('pointermove',subjectDistributionPointerMove,{passive:false});
     card.addEventListener('pointerup',subjectDistributionPointerUp,{passive:false});
     card.addEventListener('pointercancel',subjectDistributionPointerUp,{passive:false});
     card.addEventListener('lostpointercapture',subjectDistributionPointerUp,{passive:false});
-    window.addEventListener('resize',()=>{if(state.subjectDistributionPopup?.layer.classList.contains('open'))positionSubjectDistributionPopup(state.subjectDistributionPopup.card,true);},{passive:true});
-    state.subjectDistributionPopup={layer,card};
-    return state.subjectDistributionPopup;
   }
   function clampSubjectDistributionWindow(rect){
     const minWidth=Math.min(280,Math.max(220,window.innerWidth-24));
@@ -3089,15 +3094,15 @@
     const maxTop=Math.max(10,window.innerHeight-height-10);
     return {left:Math.max(10,Math.min(maxLeft,Number(rect.left)||10)),top:Math.max(10,Math.min(maxTop,Number(rect.top)||10)),width,height};
   }
-  function applySubjectDistributionWindow(rect){
-    const popup=state.subjectDistributionPopup;if(!popup?.card)return;
+  function applySubjectDistributionWindow(rect,card=state.subjectDistributionPopup?.card){
+    if(!card)return;
     const clamped=clampSubjectDistributionWindow(rect);
-    popup.card.style.width=`${Math.round(clamped.width)}px`;
-    popup.card.style.height=`${Math.round(clamped.height)}px`;
-    popup.card.style.left=`${Math.round(clamped.left)}px`;
-    popup.card.style.top=`${Math.round(clamped.top)}px`;
-    popup.card.style.maxWidth='none';
-    state.subjectDistributionWindow={x:clamped.left,y:clamped.top,width:clamped.width,height:clamped.height};
+    card.style.width=`${Math.round(clamped.width)}px`;
+    card.style.height=`${Math.round(clamped.height)}px`;
+    card.style.left=`${Math.round(clamped.left)}px`;
+    card.style.top=`${Math.round(clamped.top)}px`;
+    card.style.maxWidth='none';
+    if(card===state.subjectDistributionPopup?.card) state.subjectDistributionWindow={x:clamped.left,y:clamped.top,width:clamped.width,height:clamped.height};
   }
   const SUBJECT_DIST_DEFAULT_HEIGHT=270;
   function positionSubjectDistributionPopup(card,preserveWindow=false){
@@ -3109,7 +3114,7 @@
       applySubjectDistributionWindow({left:state.subjectDistributionWindow.x,top:state.subjectDistributionWindow.y,width:state.subjectDistributionWindow.width,height:state.subjectDistributionWindow.height});
       return;
     }
-    const subjectBox=document.querySelector('.right-panel .subject-box');
+    const subjectBox=el('subjectsBox');
     const rightPanel=document.querySelector('.right-panel');
     const boxRect=subjectBox?.getBoundingClientRect();
     const panelRect=rightPanel?.getBoundingClientRect();
@@ -3130,38 +3135,66 @@
     applySubjectDistributionWindow({left,top,width:rect.width,height:rect.height});
   }
   function subjectDistributionPointerDown(e){
-    const popup=state.subjectDistributionPopup;
-    const card=popup?.card;if(!card||e.button!==0)return;
+    const card=e.currentTarget;if(!card||e.button!==0||state.subjectDistributionPointer.mode)return;
     const handle=e.target.closest('.subject-dist-resize-handle');
-    const head=e.target.closest('.subject-dist-popup-head');
+    const head=e.target.closest('.subject-dist-popup-head, .subjects-floating .box-title');
     if(!handle && !head)return;
     if(!handle && e.target.closest('button,input,select,a'))return;
     const r=card.getBoundingClientRect();
-    state.subjectDistributionPointer={mode:handle?'resize':'drag',pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,startLeft:r.left,startTop:r.top,startWidth:r.width,startHeight:r.height};
+    state.subjectDistributionPointer={card,mode:handle?'resize':'drag',pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,startLeft:r.left,startTop:r.top,startWidth:r.width,startHeight:r.height};
     try{card.setPointerCapture(e.pointerId);}catch{}
     e.preventDefault();e.stopPropagation();
   }
   function subjectDistributionPointerMove(e){
-    const p=state.subjectDistributionPointer;if(!p.mode||p.pointerId!==e.pointerId)return;
-    if(p.mode==='drag')applySubjectDistributionWindow({left:p.startLeft+(e.clientX-p.startX),top:p.startTop+(e.clientY-p.startY),width:p.startWidth,height:p.startHeight});
-    else applySubjectDistributionWindow({left:p.startLeft,top:p.startTop,width:p.startWidth+(e.clientX-p.startX),height:p.startHeight+(e.clientY-p.startY)});
+    const p=state.subjectDistributionPointer;if(!p.mode||p.card!==e.currentTarget||p.pointerId!==e.pointerId)return;
+    if(p.mode==='drag')applySubjectDistributionWindow({left:p.startLeft+(e.clientX-p.startX),top:p.startTop+(e.clientY-p.startY),width:p.startWidth,height:p.startHeight},p.card);
+    else applySubjectDistributionWindow({left:p.startLeft,top:p.startTop,width:p.startWidth+(e.clientX-p.startX),height:p.startHeight+(e.clientY-p.startY)},p.card);
     e.preventDefault();e.stopPropagation();
   }
   function subjectDistributionPointerUp(e){
-    const p=state.subjectDistributionPointer;if(!p.mode)return;
+    const p=state.subjectDistributionPointer;if(!p.mode||p.card!==e.currentTarget)return;
     if(Number.isFinite(e.pointerId)&&p.pointerId!==e.pointerId)return;
     state.subjectDistributionPointer={mode:null,pointerId:null,startX:0,startY:0,startLeft:0,startTop:0,startWidth:0,startHeight:0};
     e.preventDefault();e.stopPropagation();
   }
-  function ensureSubjectDistributionResizeHandle(card){
+  function ensureSubjectDistributionResizeHandle(card,label='Resize distribution window'){
     if(!card)return;
     let handle=card.querySelector('.subject-dist-resize-handle');
     if(handle)return;
     handle=document.createElement('div');
     handle.className='subject-dist-resize-handle';
-    handle.setAttribute('aria-label','Resize distribution window');
+    handle.setAttribute('aria-label',label);
     handle.setAttribute('role','presentation');
     card.appendChild(handle);
+  }
+  function bindSubjectsPopout(){
+    const card=el('subjectsBox'),button=el('subjectsPopout');
+    const anchor=document.createComment('Subjects dock position');
+    card.before(anchor);
+    bindSubjectWindowPointer(card);
+    ensureSubjectDistributionResizeHandle(card,'Resize Subjects window');
+    button.addEventListener('click',()=>{
+      if(card.classList.contains('subjects-floating')){
+        anchor.after(card);
+        card.classList.remove('subjects-floating');
+        ['left','top','width','height','max-width'].forEach(prop=>card.style.removeProperty(prop));
+        card.removeAttribute('role');card.removeAttribute('aria-modal');card.removeAttribute('aria-label');
+        button.textContent='↗';button.title='Pop out Subjects';button.setAttribute('aria-label',button.title);button.setAttribute('aria-expanded','false');
+      }else{
+        const dock=card.getBoundingClientRect();
+        const style=getComputedStyle(card);
+        const width=parseFloat(style.getPropertyValue('--primary-popup-width'));
+        const height=parseFloat(style.getPropertyValue('--primary-popup-height'));
+        document.body.appendChild(card);
+        card.classList.add('subjects-floating');
+        card.setAttribute('role','dialog');card.setAttribute('aria-modal','false');card.setAttribute('aria-label','Subjects');
+        applySubjectDistributionWindow({left:dock.left,top:dock.top,width,height},card);
+        button.textContent='×';button.title='Return Subjects to panel';button.setAttribute('aria-label',button.title);button.setAttribute('aria-expanded','true');
+      }
+    });
+    window.addEventListener('resize',()=>{
+      if(card.classList.contains('subjects-floating'))applySubjectDistributionWindow(card.getBoundingClientRect(),card);
+    },{passive:true});
   }
   const SUBJECT_TABLE_ROWS_DEFAULT=11;
   const SUBJECT_TABLE_COLS_DEFAULT=3;
@@ -3369,7 +3402,7 @@
     popup.layer.setAttribute('aria-hidden','true');
     state.subjectDistributionAnchor=null;state.subjectDistributionIndex=null;state.subjectDistributionSelection=null;state.subjectDistributionWindow={x:null,y:null,width:null,height:null};
   }
-  function renderSubjectTableOutput(){const box=el('subjectsSummary');if(!box)return;const t=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState());if(!state.rows.length){box.innerHTML='<div class="empty-message">Select a workbook, then configure Subjects.</div>';return;}if(!t.cells.some(row=>row.some(c=>String(c.content||'').trim()))){box.innerHTML='<div class="empty-message">No Subjects configured.</div>';return;}let html='<table class="subject-table"><tbody>';for(let r=0;r<t.rows;r++){html+='<tr>';for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);let display=subjectTableCellDisplay(cell,state.selectedRows||[]);if(c===0&&r>0&&String(cell.content||'').trim())html+=`<td><button type="button" class="subject-name subject-name-button" data-subject-row="${r}">${esc(display)}</button></td>`;else html+=`<td>${esc(display)}</td>`;}html+='</tr>';}html+='</tbody></table>';box.innerHTML=html;box.querySelectorAll('.subject-name-button').forEach(btn=>btn.addEventListener('click',()=>{state.subjectDistributionAnchor=btn;openSubjectDistribution(Number(btn.dataset.subjectRow));}));}
+  function renderSubjectTableOutput(){const box=el('subjectsSummary');if(!box)return;const scope=el('subjectsScopeLabel');if(scope)scope.textContent=`(${metricScopeLabel()} - ${state.selectedRows.length.toLocaleString()})`;const scrollLeft=box.scrollLeft,scrollTop=box.scrollTop;const t=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState());if(!state.rows.length){box.innerHTML='<div class="empty-message">Select a workbook, then configure Subjects.</div>';return;}if(!t.cells.some(row=>row.some(c=>String(c.content||'').trim()))){box.innerHTML='<div class="empty-message">No Subjects configured.</div>';return;}let html='<table class="subject-table"><tbody>';for(let r=0;r<t.rows;r++){html+='<tr>';for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);let display=subjectTableCellDisplay(cell,state.selectedRows||[]);if(c===0&&r>0&&String(cell.content||'').trim())html+=`<td><button type="button" class="subject-name subject-name-button" data-subject-row="${r}">${esc(display)}</button></td>`;else html+=`<td>${esc(display)}</td>`;}html+='</tr>';}html+='</tbody></table>';box.innerHTML=html;box.scrollLeft=scrollLeft;box.scrollTop=scrollTop;box.querySelectorAll('.subject-name-button').forEach(btn=>btn.addEventListener('click',()=>{state.subjectDistributionAnchor=btn;openSubjectDistribution(Number(btn.dataset.subjectRow));}));}
   async function updateSubjects(){renderSubjectTableOutput();const formulas=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState()).cells.flat().filter(c=>c.type!=='text').map(c=>c.content);const rows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(subjectVirtualNames().some(n=>formulas.some(f=>subjectFormulaVirtualOperands(f).includes(n)))&&rows.length){await ensureSubjectVirtualValues(rows,formulas);if(rows===state.selectedRows)renderSubjectTableOutput();}}
 
   const DEFAULT_GROUP_FIELDS=['location type'];
@@ -6157,6 +6190,7 @@
     XLSX.writeFile(wb,filename,{bookType:'biff8'});
   }
   bindSubjectEditor();
+  bindSubjectsPopout();
   el('subjectCommit').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();applySubjectConfig();});
   el('subjectClose').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();el('subjectsDialog').close();});
   el('subjectAddColumnZone').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();addSubjectColumn();});
