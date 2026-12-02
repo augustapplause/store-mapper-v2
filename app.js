@@ -3057,7 +3057,7 @@
   // ---------- Subjects / Groups ----------
   function normalizeSubjectMetric(m){
     const base=normalizeTickerMetric(m||{});
-    return {title:base.title,formula:base.formula,aggregation:['sum','average','median'].includes(base.aggregation)?base.aggregation:'average',numberFormat:base.numberFormat,decimalPlaces:base.decimalPlaces};
+    return {title:base.title,formula:base.formula,aggregation:['sum','average','median'].includes(base.aggregation)?base.aggregation:'average',numberFormat:['thousands','millions'].includes(m?.numberFormat)?m.numberFormat:base.numberFormat,decimalPlaces:base.decimalPlaces};
   }
   function ensureSubjectDistributionPopup(){
     if(state.subjectDistributionPopup)return state.subjectDistributionPopup;
@@ -3168,17 +3168,24 @@
   function blankSubjectCell(){return {type:'text',content:'',numberFormat:'auto',decimalPlaces:0,aggregation:'average'};}
   function subjectVirtualNames(){return popupVirtualNames();}
   function isSubjectVirtualOperand(name){return isPopupVirtualOperand(name);}
-  function subjectFormulaTokens(formula){return tokenizePopup(String(formula??'').trim());}
+  function subjectInternalNames(){return ['Census Catchment Population'];}
+  function isSubjectInternalOperand(name){return subjectInternalNames().includes(name);}
+  function subjectHasInternal(formula){return (subjectFormulaTokens(formula)||[]).some(t=>t.type==='operand'&&isSubjectInternalOperand(t.value));}
+  function subjectFormulaTokens(formula){return tokenizePopup(String(formula??'').trim(),[...state.headers,...subjectInternalNames()]);}
+  function formatSubjectValue(value,format,formula,decimals){
+    if(format==='thousands'||format==='millions')return formatTickerValue(value/(format==='thousands'?1000:1000000),'number',formula,decimals);
+    return formatTickerValue(value,format,formula,decimals);
+  }
   function subjectFormulaIssue(formula){
     const text=String(formula??'').trim();
     if(!text)return 'Invalid formula';
-    if(state.headers.includes(text)||isSubjectVirtualOperand(text))return '';
+    if(state.headers.includes(text)||isSubjectVirtualOperand(text)||isSubjectInternalOperand(text))return '';
     const tokens=subjectFormulaTokens(text);
     if(!tokens||!tokens.length)return 'Invalid formula';
     const operands=tokens.filter(t=>t.type==='operand'&&!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value));
-    const invalid=operands.filter(t=>!state.headers.includes(t.value)&&!isSubjectVirtualOperand(t.value));
+    const invalid=operands.filter(t=>!state.headers.includes(t.value)&&!isSubjectVirtualOperand(t.value)&&!isSubjectInternalOperand(t.value));
     if(invalid.length)return 'Invalid formula';
-    const nonNumeric=operands.filter(t=>state.headers.includes(t.value)&&state.types[t.value]!=='numeric');
+    const nonNumeric=operands.filter(t=>state.headers.includes(t.value)&&state.types[t.value]!=='numeric'&&!isSubjectInternalOperand(t.value));
     if(nonNumeric.length)return 'Invalid formula: choose numeric columns for calculations.';
     let depth=0,expect=true,seen=false;
     for(const t of tokens){
@@ -3208,7 +3215,7 @@
   function normalizeSubjectCell(cell){
     const type=['text','value','formula'].includes(cell?.type)?cell.type:'text';
     const content=String(cell?.content??cell?.formula??'');
-    const numberFormat=['auto','number','currency','percentage'].includes(cell?.numberFormat)?cell.numberFormat:'auto';
+    const numberFormat=['auto','number','currency','percentage','thousands','millions'].includes(cell?.numberFormat)?cell.numberFormat:'auto';
     const d=Number(cell?.decimalPlaces);const decimalPlaces=Number.isInteger(d)&&d>=0&&d<=4?d:0;
     const aggregation=['sum','average','median'].includes(cell?.aggregation)?cell.aggregation:'average';
     return {type,content,numberFormat,decimalPlaces,aggregation};
@@ -3235,6 +3242,10 @@
     const operandValues=new Map();
     for(const t of tokens){
       if(t.type!=='operand'||/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value))continue;
+      if(isSubjectInternalOperand(t.value)){
+        if(!Number.isFinite(state.censusTotalPopulation))return NaN;
+        operandValues.set(t.value,state.censusTotalPopulation);continue;
+      }
       const vals=[];
       for(const row of rows||[]){
         const raw=isSubjectVirtualOperand(t.value) ? (state.subjectVirtualCache.get(row)||{})[t.value] : row[t.value];
@@ -3251,15 +3262,15 @@
     if(c.type==='text')return text;
     const metric=normalizeSubjectMetric({title:'',formula:text,aggregation:c.aggregation,numberFormat:c.numberFormat,decimalPlaces:c.decimalPlaces});
     const value=evaluateSubjectFormula(metric.formula,rows,c.aggregation);
-    return Number.isFinite(value)?formatTickerValue(value,metric.numberFormat,metric.formula,metric.decimalPlaces):(subjectFormulaVirtualOperands(metric.formula).length?'Calculating…':'—');
+    return Number.isFinite(value)?formatSubjectValue(value,metric.numberFormat,metric.formula,metric.decimalPlaces):(subjectFormulaVirtualOperands(metric.formula).length?'Calculating…':'—');
   }
   function sanitizeSubjectTableForHeaders(table,headers){
     const t=normalizeSubjectTable(table);const exact=new Set(headers||[]);
     for(let r=0;r<t.rows;r++)for(let c=0;c<t.cols;c++){
       const cell=t.cells[r][c];if(cell.type==='text')continue;
       const formula=String(cell.content||'').trim();if(!formula)continue;
-      if(cell.type==='formula'&&(exact.has(formula)||isSubjectVirtualOperand(formula))){cell.type='value';continue;}
-      const tokens=subjectFormulaTokens(formula)||[];const valid=tokens.length>0 && tokens.filter(tok=>tok.type==='operand'&&!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tok.value)).every(tok=>exact.has(tok.value)||isSubjectVirtualOperand(tok.value));
+      if(cell.type==='formula'&&(exact.has(formula)||isSubjectVirtualOperand(formula)||isSubjectInternalOperand(formula))){cell.type='value';continue;}
+      const tokens=subjectFormulaTokens(formula)||[];const valid=tokens.length>0 && tokens.filter(tok=>tok.type==='operand'&&!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tok.value)).every(tok=>exact.has(tok.value)||isSubjectVirtualOperand(tok.value)||isSubjectInternalOperand(tok.value));
       if(!valid)t.cells[r][c]=blankSubjectCell();
     }
     return t;
@@ -3287,8 +3298,8 @@
     if(!formula || (sourceCell.type!=='value'&&sourceCell.type!=='formula'))return null;
     return normalizeSubjectMetric({title,formula,aggregation:sourceCell.aggregation,numberFormat:sourceCell.numberFormat,decimalPlaces:sourceCell.decimalPlaces});
   }
-  function subjectDistributionRows(metric){const scopeRows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(!scopeRows.length||!metric?.formula)return [];return scopeRows.map(row=>({row,value:subjectFormulaRowValue(metric,row)})).filter(x=>x.value!==null&&Number.isFinite(x.value));}
-  function subjectFormulaRowValue(metric,row){const formula=String(metric?.formula||'').trim();if(!formula)return NaN;const tokens=subjectFormulaTokens(formula);if(!tokens)return NaN;const operandValues=new Map();const virtuals=state.subjectVirtualCache.get(row)||{};for(const t of tokens){if(t.type!=='operand'||/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value))continue;const raw=isSubjectVirtualOperand(t.value)?virtuals[t.value]:row[t.value];const value=toNumber(raw);if(value===null)return NaN;operandValues.set(t.value,value);}return evaluateTickerExpressionWithTokens(tokens,operandValues);}
+  function subjectDistributionRows(metric){const scopeRows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(!scopeRows.length||!metric?.formula||subjectHasInternal(metric.formula))return [];return scopeRows.map(row=>({row,value:subjectFormulaRowValue(metric,row)})).filter(x=>x.value!==null&&Number.isFinite(x.value));}
+  function subjectFormulaRowValue(metric,row){const formula=String(metric?.formula||'').trim();if(!formula||subjectHasInternal(formula))return NaN;const tokens=subjectFormulaTokens(formula);if(!tokens)return NaN;const operandValues=new Map();const virtuals=state.subjectVirtualCache.get(row)||{};for(const t of tokens){if(t.type!=='operand'||/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(t.value))continue;const raw=isSubjectVirtualOperand(t.value)?virtuals[t.value]:row[t.value];const value=toNumber(raw);if(value===null)return NaN;operandValues.set(t.value,value);}return evaluateTickerExpressionWithTokens(tokens,operandValues);}
   function buildSubjectDistribution(metric){const points=subjectDistributionRows(metric).map(x=>x.value);if(points.length<2)return {points,bins:[]};const min=Math.min(...points),max=Math.max(...points);if(min===max)return {points,bins:[{key:'0',min,max,count:points.length,label:formatTickerValue(min,'auto',metric.formula,metric.decimalPlaces),last:true}]};const bucketCount=Math.max(4,Math.min(20,Number(state.subjectDistributionBuckets)||6));const width=(max-min)/bucketCount;const bins=Array.from({length:bucketCount},(_,i)=>({key:String(i),min:min+i*width,max:i===bucketCount-1?max:min+(i+1)*width,count:0,label:'',last:i===bucketCount-1}));for(const v of points){let idx=Math.floor((v-min)/width);if(idx<0)idx=0;if(idx>=bucketCount)idx=bucketCount-1;bins[idx].count++;}bins.forEach(b=>{b.label=`${formatTickerValue(b.min,'auto',metric.formula,metric.decimalPlaces)} – ${formatTickerValue(b.max,'auto',metric.formula,metric.decimalPlaces)}`;});return {points,bins};}
   function subjectDistributionBinContains(bin,value){
     if(!bin||!Number.isFinite(value))return false;
@@ -3315,7 +3326,7 @@
     const scopeCount=(state.selectedRows||[]).length;
     const tools=`<button type="button" class="subject-dist-bucket-btn" data-bucket-delta="-1" aria-label="Decrease buckets">−</button><span class="subject-dist-bucket-count">${state.subjectDistributionBuckets}</span><button type="button" class="subject-dist-bucket-btn" data-bucket-delta="1" aria-label="Increase buckets">+</button><button type="button" class="subject-dist-popup-close" aria-label="Close">×</button>`;
     if(!data.points.length){
-      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${state.subjectDistributionBuckets} buckets</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-popup-empty">No numeric values available in the Subjects scope.</div>`;
+      popup.card.innerHTML=`<div class="subject-dist-popup-head"><div><strong>${title}</strong><span>Distribution · ${state.subjectDistributionBuckets} buckets</span></div><div class="subject-dist-popup-tools">${tools}</div></div><div class="subject-dist-popup-empty">${subjectHasInternal(metric.formula)?'Catchment-level metrics do not have a store-level distribution.':'No numeric values available in the Subjects scope.'}</div>`;
     }else{
       const maxCount=Math.max(...data.bins.map(b=>b.count),1);
       const active=state.subjectDistributionSelection;
@@ -3359,7 +3370,7 @@
     state.subjectDistributionAnchor=null;state.subjectDistributionIndex=null;state.subjectDistributionSelection=null;state.subjectDistributionWindow={x:null,y:null,width:null,height:null};
   }
   function renderSubjectTableOutput(){const box=el('subjectsSummary');if(!box)return;const t=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState());if(!state.rows.length){box.innerHTML='<div class="empty-message">Select a workbook, then configure Subjects.</div>';return;}if(!t.cells.some(row=>row.some(c=>String(c.content||'').trim()))){box.innerHTML='<div class="empty-message">No Subjects configured.</div>';return;}let html='<table class="subject-table"><tbody>';for(let r=0;r<t.rows;r++){html+='<tr>';for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);let display=subjectTableCellDisplay(cell,state.selectedRows||[]);if(c===0&&r>0&&String(cell.content||'').trim())html+=`<td><button type="button" class="subject-name subject-name-button" data-subject-row="${r}">${esc(display)}</button></td>`;else html+=`<td>${esc(display)}</td>`;}html+='</tr>';}html+='</tbody></table>';box.innerHTML=html;box.querySelectorAll('.subject-name-button').forEach(btn=>btn.addEventListener('click',()=>{state.subjectDistributionAnchor=btn;openSubjectDistribution(Number(btn.dataset.subjectRow));}));}
-  async function updateSubjects(){renderSubjectTableOutput();const formulas=subjectTableToMetrics(state.subjectTable||ensureSubjectTableState()).map(m=>m.formula);const rows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(subjectVirtualNames().some(n=>formulas.some(f=>subjectFormulaVirtualOperands(f).includes(n)))&&rows.length){await ensureSubjectVirtualValues(rows,formulas);if(rows===state.selectedRows)renderSubjectTableOutput();}}
+  async function updateSubjects(){renderSubjectTableOutput();const formulas=normalizeSubjectTable(state.subjectTable||ensureSubjectTableState()).cells.flat().filter(c=>c.type!=='text').map(c=>c.content);const rows=Array.isArray(state.selectedRows)?state.selectedRows:[];if(subjectVirtualNames().some(n=>formulas.some(f=>subjectFormulaVirtualOperands(f).includes(n)))&&rows.length){await ensureSubjectVirtualValues(rows,formulas);if(rows===state.selectedRows)renderSubjectTableOutput();}}
 
   const DEFAULT_GROUP_FIELDS=['location type'];
   const SELECTED_STORES_STORAGE_KEY='storeExplorer.selectedStores.v1';
@@ -3493,13 +3504,13 @@
     }
     const list=[...groups.entries()].sort((a,b)=>b[1].rows.length-a[1].rows.length).slice(0,100);
     const e=state.columns.ebit;
-    const groupedSubjectMetrics=subjectItems();
+    const groupedSubjectMetrics=subjectItems().filter(m=>!subjectHasInternal(m.formula));
     let html='<div class="group-wrap"><table class="group-table"><thead><tr><th>Group</th><th>n</th>'+(e?'<th>EBIT +%</th>':'')+groupedSubjectMetrics.map(m=>`<th>${esc(tickerMetricTitle(m))}</th>`).join('')+'</tr></thead><tbody>';
     for(const [key,g] of list){
       let success='';
       if(e){const ev=g.rows.map(r=>toNumber(r[e])).filter(v=>v!==null);success=`<td>${ev.length?fmtPct(ev.filter(v=>v>0).length/ev.length):'—'}</td>`;}
       const metricRows=g.rows;
-      const subj=groupedSubjectMetrics.map(m=>{const v=metricRows.length?evaluateTickerFormula(m.formula,metricRows,m.aggregation||'average'):NaN;return `<td>${metricRows.length?esc(formatTickerValue(v,m.numberFormat,m.formula,m.decimalPlaces)):'—'}</td>`;}).join('');
+      const subj=groupedSubjectMetrics.map(m=>{const v=metricRows.length?evaluateTickerFormula(m.formula,metricRows,m.aggregation||'average'):NaN;return `<td>${metricRows.length?esc(formatSubjectValue(v,m.numberFormat,m.formula,m.decimalPlaces)):'—'}</td>`;}).join('');
       const active=state.selectedGroupKey===key;
       html+=`<tr class="group-select-row${active?' active-group':''}" data-group-key="${esc(key)}"><td><strong>${g.parts.map(esc).join(' / ')}</strong></td><td>${g.rows.length}</td>${success}${subj}</tr>`;
     }
@@ -5252,6 +5263,7 @@
     el('censusHouseholdIncome').textContent = totals.totalHouseholds > 0 ? `$${fmtInt(Math.round(totals.incomeWeighted / totals.totalHouseholds))}` : '—';
     updateEstimatedPotential();
     updateKpis();
+    if(state.subjectTable)renderSubjectTableOutput();
   }
   function resetCensusPopulationSummary() {
     resetCensusAmenitySummary();
@@ -5265,6 +5277,7 @@
     el('censusHouseholdIncome').textContent = '—';
     updateEstimatedPotential();
     el('kpiSalesPerPopulation').textContent = '—';
+    if(state.subjectTable)renderSubjectTableOutput();
   }
 
   function updateSelectedDaExportButton(){
@@ -6121,7 +6134,7 @@
   function ensureDraftTable(){if(!state.subjectConfigDraftTable)state.subjectConfigDraftTable=normalizeSubjectTable(state.subjectTable||loadSubjectTableForHeaders(state.headers||[]));return state.subjectConfigDraftTable;}
   function selectedSubjectCell(){const t=ensureDraftTable();state.subjectSelectedCell=state.subjectSelectedCell||{r:0,c:0};const r=Math.max(0,Math.min(t.rows-1,Number(state.subjectSelectedCell.r)||0));const c=Math.max(0,Math.min(t.cols-1,Number(state.subjectSelectedCell.c)||0));state.subjectSelectedCell={r,c};return {t,r,c,cell:t.cells[r][c]};}
   function subjectCellLabel(r,c){let n=c+1,s='';while(n){const rem=(n-1)%26;s=String.fromCharCode(65+rem)+s;n=Math.floor((n-1)/26);}return `${s}${r+1}`;}
-  function syncSubjectCellEditor(){const {cell,r,c}=selectedSubjectCell();el('subjectSelectedCellLabel').textContent=subjectCellLabel(r,c);el('subjectCellType').value=cell.type;const select=el('subjectCellColumn');select.innerHTML='<option value="">Choose column</option><optgroup label="Workbook columns">'+(state.headers||[]).map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup><optgroup label="Census virtual fields">'+subjectVirtualNames().map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup>';if(cell.type==='value'&&cell.content)select.value=cell.content;else if(cell.type==='formula'){const first=firstSubjectOperand(cell.content);if(first)select.value=first;}el('subjectCellExpression').value=cell.content;el('subjectCellNumberFormat').value=cell.numberFormat;el('subjectCellDecimals').value=String(cell.decimalPlaces);el('subjectCellAggregation').value=cell.aggregation;const show=cell.type!=='text';el('subjectChooseColumnWrap').style.display=show?'grid':'none';['subjectCellNumberFormat','subjectCellDecimals','subjectCellAggregation'].forEach(id=>{const node=el(id);if(node)node.closest('label').style.display=show?'grid':'none';});const warning=el('subjectCellFormulaWarning');const issue=cell.type==='text'?'':subjectFormulaIssue(String(cell.content||''));warning.textContent=issue||'';warning.hidden=!issue;}
+  function syncSubjectCellEditor(){const {cell,r,c}=selectedSubjectCell();el('subjectSelectedCellLabel').textContent=subjectCellLabel(r,c);el('subjectCellType').value=cell.type;const select=el('subjectCellColumn');select.innerHTML='<option value="">Choose column</option><optgroup label="Workbook columns">'+(state.headers||[]).map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup><optgroup label="Census virtual fields">'+subjectVirtualNames().map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup><optgroup label="Internal variable">'+subjectInternalNames().map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup>';if(cell.type==='value'&&cell.content)select.value=cell.content;else if(cell.type==='formula'){const first=firstSubjectOperand(cell.content);if(first)select.value=first;}el('subjectCellExpression').value=cell.content;el('subjectCellNumberFormat').value=cell.numberFormat;el('subjectCellDecimals').value=String(cell.decimalPlaces);el('subjectCellAggregation').value=cell.aggregation;const show=cell.type!=='text';el('subjectChooseColumnWrap').style.display=show?'grid':'none';['subjectCellNumberFormat','subjectCellDecimals','subjectCellAggregation'].forEach(id=>{const node=el(id);if(node)node.closest('label').style.display=show?'grid':'none';});const warning=el('subjectCellFormulaWarning');const issue=cell.type==='text'?'':subjectFormulaIssue(String(cell.content||''));warning.textContent=issue||'';warning.hidden=!issue;}
   function bindSubjectEditor(){el('subjectCellType').addEventListener('change',()=>{const {cell}=selectedSubjectCell();cell.type=el('subjectCellType').value;syncSubjectCellEditor();});el('subjectCellExpression').addEventListener('input',e=>{const {cell}=selectedSubjectCell();cell.content=e.target.value;const warning=el('subjectCellFormulaWarning');const issue=cell.type==='text'?'':subjectFormulaIssue(cell.content);warning.textContent=issue||'';warning.hidden=!issue;});el('subjectCellColumn').addEventListener('change',e=>{const chosen=e.target.value;if(!chosen)return;const {cell}=selectedSubjectCell();const current=String(cell.content||'').trim();if(cell.type==='value')cell.content=chosen;else if(cell.type==='formula')cell.content=current?`${current}${chosen}`:chosen;else{cell.type='value';cell.content=chosen;}syncSubjectCellEditor();});el('subjectCellNumberFormat').addEventListener('change',e=>{const {cell}=selectedSubjectCell();cell.numberFormat=e.target.value;cell.decimalPlaces=defaultTickerDecimals(cell.numberFormat);syncSubjectCellEditor();});el('subjectCellDecimals').addEventListener('change',e=>{selectedSubjectCell().cell.decimalPlaces=Number(e.target.value)||0;});el('subjectCellAggregation').addEventListener('change',e=>{selectedSubjectCell().cell.aggregation=e.target.value;});}
   function focusSubjectCell(r,c,{scroll=true}={}){const t=ensureDraftTable();if(t.rows<1||t.cols<1)return;const nextR=Math.max(0,Math.min(t.rows-1,r));const nextC=Math.max(0,Math.min(t.cols-1,c));state.subjectSelectedCell={r:nextR,c:nextC};syncSubjectCellEditor();renderSubjectCanvas();const canvas=el('subjectCanvas');const cell=canvas?.querySelector(`.subject-canvas-cell[data-row="${nextR}"][data-col="${nextC}"]`);if(scroll)cell?.scrollIntoView({block:'nearest',inline:'nearest'});cell?.focus({preventScroll:true});}
   function handleSubjectCanvasKeydown(e){const {r,c}=selectedSubjectCell();const t=ensureDraftTable();let nr=r,nc=c,moved=false;if(e.key==='ArrowUp'){nr=Math.max(0,r-1);moved=nr!==r;}else if(e.key==='ArrowDown'){nr=Math.min(t.rows-1,r+1);moved=nr!==r;}else if(e.key==='ArrowLeft'){nc=Math.max(0,c-1);moved=nc!==c;}else if(e.key==='ArrowRight'){nc=Math.min(t.cols-1,c+1);moved=nc!==c;}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();syncSubjectCellEditor();const input=el('subjectCellExpression');if(input){input.focus();const pos=input.value.length;try{input.setSelectionRange(pos,pos);}catch(_){}}return;}else{return;}e.preventDefault();e.stopPropagation();if(moved)focusSubjectCell(nr,nc);}
@@ -6129,7 +6142,7 @@
   function addSubjectRow(){const t=ensureDraftTable();t.cells.push(Array.from({length:t.cols},()=>blankSubjectCell()));t.rows++;state.subjectSelectedCell={r:t.rows-1,c:0};renderSubjectCanvas();syncSubjectCellEditor();}
   function addSubjectColumn(){const t=ensureDraftTable();for(const row of t.cells)row.push(blankSubjectCell());t.cols++;state.subjectSelectedCell={r:0,c:t.cols-1};renderSubjectCanvas();syncSubjectCellEditor();}
   function openSubjectConfig(){if(!state.headers.length||!state.rows.length){alert('Load a financial workbook before configuring Subjects.');return;}state.subjectConfigDraftTable=normalizeSubjectTable(state.subjectTable||loadSubjectTableForHeaders(state.headers||[]));state.subjectSelectedCell={r:0,c:0};renderSubjectCanvas();syncSubjectCellEditor();el('subjectsDialog').showModal();}
-  function validateSubjectTableDraft(){const t=ensureDraftTable();const exactHeaders=new Set(state.headers);for(let r=0;r<t.rows;r++)for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);const formula=String(cell.content||'').trim();if(!formula||cell.type==='text')continue;const issue=subjectFormulaIssue(formula);if(issue)return `Cell ${subjectCellLabel(r,c)}: ${issue}.`;for(const tok of subjectFormulaTokens(formula)||[]){if(tok.type==='operand'&&!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tok.value)&&!exactHeaders.has(tok.value)&&!isSubjectVirtualOperand(tok.value))return `Cell ${subjectCellLabel(r,c)} uses a column that is not present in the workbook: ${tok.value}`;}}return '';}
+  function validateSubjectTableDraft(){const t=ensureDraftTable();const exactHeaders=new Set(state.headers);for(let r=0;r<t.rows;r++)for(let c=0;c<t.cols;c++){const cell=normalizeSubjectCell(t.cells[r][c]);const formula=String(cell.content||'').trim();if(!formula||cell.type==='text')continue;const issue=subjectFormulaIssue(formula);if(issue)return `Cell ${subjectCellLabel(r,c)}: ${issue}.`;for(const tok of subjectFormulaTokens(formula)||[]){if(tok.type==='operand'&&!/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(tok.value)&&!exactHeaders.has(tok.value)&&!isSubjectVirtualOperand(tok.value)&&!isSubjectInternalOperand(tok.value))return `Cell ${subjectCellLabel(r,c)} uses a column that is not present in the workbook: ${tok.value}`;}}return '';}
   function applySubjectConfig(){state.subjectTable=sanitizeSubjectTableForHeaders(ensureDraftTable(),state.headers||[]);state.subjects=subjectTableToMetrics(state.subjectTable);saveSubjectConfig();refreshConfigUI();updateSubjects();updateGroups();updateDistribution();refreshMarkerStyles();renderSubjectCanvas();syncSubjectCellEditor();}
   function resetSubjectDefaults(){state.subjectConfigDraftTable=canonicalSubjectDefaultTable();state.subjectSelectedCell={r:0,c:0};renderSubjectCanvas();syncSubjectCellEditor();}
   async function exportSubjectsTable(){
