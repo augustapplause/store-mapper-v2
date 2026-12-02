@@ -1,4 +1,4 @@
-/* Store Explorer - v1.383
+/* Store Explorer - v1.384
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -3137,7 +3137,7 @@
   function subjectDistributionPointerDown(e){
     const card=e.currentTarget;if(!card||e.button!==0||state.subjectDistributionPointer.mode)return;
     const handle=e.target.closest('.subject-dist-resize-handle');
-    const head=e.target.closest('.subject-dist-popup-head, .subjects-floating .box-title');
+    const head=e.target.closest('.subject-dist-popup-head, .subjects-floating .section-title-row');
     if(!handle && !head)return;
     if(!handle && e.target.closest('button,input,select,a'))return;
     const r=card.getBoundingClientRect();
