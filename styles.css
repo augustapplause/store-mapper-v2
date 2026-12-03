@@ -1630,3 +1630,12 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog .popup-config-scroll{flex:1;min-height:0;overflow:auto;padding:14px 17px;}
 .popup-config-dialog .popup-tab-config-sections{max-height:none;overflow:visible;padding:14px 0 0;}
 .popup-config-dialog .popup-tab-config-box .subject-canvas-scroll{max-height:240px;overflow:auto;}
+
+/* v1.394: keep Popup Configuration header height unchanged while moving footer actions into the header. */
+.popup-config-dialog-header{align-items:center;min-height:0;}
+.popup-config-dialog-title{min-width:0;flex:1 1 auto;}
+.popup-config-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;white-space:nowrap;}
+.popup-config-dialog-actions .icon-btn{flex:0 0 auto;}
+.popup-config-dialog-actions button{margin:0;}
+@media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
+@media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
