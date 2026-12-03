@@ -1585,7 +1585,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.389: compact Subjects header, opaque sticky headings and aligned metrics. */
+/* v1.390: compact Subjects header, opaque sticky headings and aligned metrics. */
 .subject-box{min-width:0;max-width:100%;position:relative;}
 .subject-box .box-title{font-size:16px!important;font-weight:600!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;padding:0;isolation:isolate;}
@@ -1607,6 +1607,18 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .subject-box.subjects-floating #subjectsSummary{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain;touch-action:pan-x pan-y;}
 .subjects-floating>.subject-dist-resize-handle{display:block;}
 
-/* v1.389: mature-store regression v2 and stronger clickable regression label. */
+/* v1.390: mature-store regression v2 and stronger clickable regression label. */
 .regression-checkbox-row{display:flex !important;grid-template-columns:none !important;justify-content:space-between;align-items:center;gap:10px;}
 .regression-checkbox-row input{width:18px !important;height:18px !important;accent-color:#c62828;}
+
+/* v1.390: compact Popup Configuration controls. */
+.popup-header-config-title{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.popup-header-config-title>span{min-width:0;}
+.popup-header-config-title #popupTickerConfigBtn{flex:0 0 auto;margin-left:auto;white-space:nowrap;}
+.popup-configured-tab-titlebar{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.popup-grid-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap;}
+.popup-grid-actions button{margin:0;padding:5px 8px;font-size:11px;line-height:1.1;white-space:nowrap;}
+.popup-grid-actions .popup-grid-delete-btn{border-color:#c8d0d6;background:#fff;color:#66747e;}
+.popup-grid-actions .popup-grid-delete-btn:hover:not(:disabled){background:#f3f6f8;}
+.popup-grid-actions button:disabled{opacity:.45;cursor:not-allowed;}
+@media (max-width:900px){.popup-header-config-title,.popup-configured-tab-titlebar{align-items:flex-start;flex-direction:column;}.popup-header-config-title #popupTickerConfigBtn{margin-left:0;}.popup-grid-actions{justify-content:flex-start;}}
