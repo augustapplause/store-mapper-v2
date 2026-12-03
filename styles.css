@@ -1585,7 +1585,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-popup-actions button{min-width:78px;padding:6px 10px;font-size:11px;font-weight:600;}
 .regression-popup-actions .secondary{background:#f3f6f8;color:#24323b;border:1px solid #cbd6dc;}
 
-/* v1.390: compact Subjects header, opaque sticky headings and aligned metrics. */
+/* v1.391: compact Subjects header, opaque sticky headings and aligned metrics. */
 .subject-box{min-width:0;max-width:100%;position:relative;}
 .subject-box .box-title{font-size:16px!important;font-weight:600!important;}
 .subject-box #subjectsSummary{width:100%;min-width:0;max-width:100%;overflow:auto;padding:0;isolation:isolate;}
@@ -1607,11 +1607,11 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .subject-box.subjects-floating #subjectsSummary{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain;touch-action:pan-x pan-y;}
 .subjects-floating>.subject-dist-resize-handle{display:block;}
 
-/* v1.390: mature-store regression v2 and stronger clickable regression label. */
+/* v1.391: mature-store regression v2 and stronger clickable regression label. */
 .regression-checkbox-row{display:flex !important;grid-template-columns:none !important;justify-content:space-between;align-items:center;gap:10px;}
 .regression-checkbox-row input{width:18px !important;height:18px !important;accent-color:#c62828;}
 
-/* v1.390: compact Popup Configuration controls. */
+/* v1.391: compact Popup Configuration controls. */
 .popup-header-config-title{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .popup-header-config-title>span{min-width:0;}
 .popup-header-config-title #popupTickerConfigBtn{flex:0 0 auto;margin-left:auto;white-space:nowrap;}
@@ -1622,3 +1622,10 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-grid-actions .popup-grid-delete-btn:hover:not(:disabled){background:#f3f6f8;}
 .popup-grid-actions button:disabled{opacity:.45;cursor:not-allowed;}
 @media (max-width:900px){.popup-header-config-title,.popup-configured-tab-titlebar{align-items:flex-start;flex-direction:column;}.popup-header-config-title #popupTickerConfigBtn{margin-left:0;}.popup-grid-actions{justify-content:flex-start;}}
+
+/* v1.391: Popup Configuration single shared vertical scroll and taller modal. */
+.popup-config-dialog{height:calc(100vh - 80px);max-height:calc(100vh - 80px);}
+.popup-config-dialog .popup-config-main{overflow:hidden;padding:0;display:flex;flex:1;min-height:0;}
+.popup-config-dialog .popup-config-scroll{flex:1;min-height:0;overflow:auto;padding:14px 17px;}
+.popup-config-dialog .popup-tab-config-sections{max-height:none;overflow:visible;padding:14px 0 0;}
+.popup-config-dialog .popup-tab-config-box .subject-canvas-scroll{max-height:240px;overflow:auto;}
