@@ -1639,10 +1639,22 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog-actions button{margin:0;}
 @media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
 @media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
-/* v1.397: popup cell editor uses a rectangular pale-blue frame and prominent dynamic context label. */
-.popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border:3px solid #7f9db8;background:#eef4fa;border-radius:0;}
+/* v1.398: popup cell editor visual refinement. */
+.popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border:3px solid #7f9db8;background:#edf8f0;border-radius:0;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-title-row{margin-bottom:5px;}
 .popup-config-dialog .popup-global-cell-editor .popup-edit-cell-message{font-size:14px;font-weight:500;line-height:1.2;color:#e53935;}
 .popup-config-dialog .popup-global-cell-editor .popup-edit-cell-message strong{font-weight:700;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-grid label{color:#000;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-grid{gap:8px;}
+.popup-config-dialog .popup-grid-actions .popup-grid-delete-btn,
+.popup-config-dialog .popup-grid-actions .popup-grid-insert-btn{color:#000 !important;}
+.popup-config-dialog .popup-tab-filters,
+.popup-config-dialog .popup-tab-filters label,
+.popup-config-dialog .popup-tab-filter-head,
+.popup-config-dialog .popup-tab-filter-head span,
+.popup-config-dialog .popup-tab-filter-row,
+.popup-config-dialog .popup-tab-filter-row label,
+.popup-config-dialog .popup-tab-filter-row .popup-tab-filter-scope{color:#000 !important;}
+.popup-config-dialog #popupTickerConfigBtn{appearance:none;border:1px solid #2e4d66;border-radius:7px;padding:8px 12px;background:linear-gradient(#4f84ae,#356a93);color:#fff !important;font-size:12px;font-weight:500;box-shadow:0 2px 0 #244b68,0 3px 7px rgba(0,0,0,.18);cursor:pointer;}
+.popup-config-dialog #popupTickerConfigBtn:hover:not(:disabled){filter:brightness(.98);}
+.popup-config-dialog #popupTickerConfigBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #244b68,0 2px 4px rgba(0,0,0,.14);}
