@@ -1,4 +1,4 @@
-/* Store Explorer - v1.394
+/* Store Explorer - v1.395
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -6151,7 +6151,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.394.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.395.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
@@ -6296,7 +6296,33 @@
   function popupTabSelectedCell(i){const d=state.popupTabDrafts?.[i];if(!d)return null;const r=Math.max(0,Math.min(d.grid.rows-1,state.popupTabSelected?.tab===i?state.popupTabSelected.r:0)),c=Math.max(0,Math.min(d.grid.cols-1,state.popupTabSelected?.tab===i?state.popupTabSelected.c:0));state.popupTabSelected={tab:i,r,c};return {draft:d,cell:d.grid.cells[r][c],r,c};}
   function popupCellLabel(r,c){let n=c+1,s='';while(n){const rem=(n-1)%26;s=String.fromCharCode(65+rem)+s;n=Math.floor((n-1)/26);}return `${s}${r+1}`;}
   function popupTabSourceOptions(i){const t=state.primaryTabs?.[i],hs=t?.headers||[];let html='<option value="">Choose column</option><optgroup label="Worksheet">';html+=hs.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'</optgroup>';if(i===0)html+=`<optgroup label="Census virtual fields">${popupVirtualNames().map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')}</optgroup>`;return html;}
-  function popupTabRenderEditor(section,i){const sel=popupTabSelectedCell(i);if(!sel)return;const {cell,r,c}=sel;section.querySelector('[data-role="cell-label"]').textContent=popupCellLabel(r,c);section.querySelector('[data-role="cell-type"]').value=cell.type;const col=section.querySelector('[data-role="cell-column"]');const colWrap=section.querySelector('[data-role="cell-column-wrap"]');const expr=section.querySelector('[data-role="cell-expression"]');const fmt=section.querySelector('[data-role="cell-format"]');const dec=section.querySelector('[data-role="cell-decimals"]');const agg=section.querySelector('[data-role="cell-aggregation"]');col.innerHTML=popupTabSourceOptions(i);col.value=['text','colrow'].includes(cell.type)?'':cell.content;expr.value=cell.content;expr.placeholder=cell.type==='colrow'?'A1 / B5':'Enter text, value, or formula';fmt.value=cell.numberFormat;dec.value=String(cell.decimalPlaces);agg.value=cell.aggregation;const locked=cell.type==='text',isColRow=cell.type==='colrow';col.disabled=locked||isColRow;fmt.disabled=locked;dec.disabled=locked;agg.disabled=locked||isColRow;[col,fmt,dec,agg].forEach(x=>x.closest('label')?.classList.toggle('is-disabled',x.disabled));colWrap.style.display=isColRow?'none':'flex';}
+  function popupTabRenderEditor(i){
+    const host=el('popupGlobalCellEditor');
+    const sel=popupTabSelectedCell(i);
+    if(!host||!sel)return;
+    const {cell,r,c}=sel;
+    const tabName=state.popupTabDrafts?.[i]?.name || `Tab ${i+1}`;
+    host.querySelector('[data-role="cell-label"]').textContent=`${tabName} → ${popupCellLabel(r,c)}`;
+    host.querySelector('[data-role="cell-context-note"]').textContent=i===0?'Primary store data':'Store-profile popup grid';
+    host.querySelector('[data-role="cell-type"]').value=cell.type;
+    const col=host.querySelector('[data-role="cell-column"]');
+    const colWrap=host.querySelector('[data-role="cell-column-wrap"]');
+    const expr=host.querySelector('[data-role="cell-expression"]');
+    const fmt=host.querySelector('[data-role="cell-format"]');
+    const dec=host.querySelector('[data-role="cell-decimals"]');
+    const agg=host.querySelector('[data-role="cell-aggregation"]');
+    col.innerHTML=popupTabSourceOptions(i);
+    col.value=['text','colrow'].includes(cell.type)?'':cell.content;
+    expr.value=cell.content;
+    expr.placeholder=cell.type==='colrow'?'A1 / B5':'Enter text, value, or formula';
+    fmt.value=cell.numberFormat;
+    dec.value=String(cell.decimalPlaces);
+    agg.value=cell.aggregation;
+    const locked=cell.type==='text',isColRow=cell.type==='colrow';
+    col.disabled=locked||isColRow;fmt.disabled=locked;dec.disabled=locked;agg.disabled=locked||isColRow;
+    [col,fmt,dec,agg].forEach(x=>x.closest('label')?.classList.toggle('is-disabled',x.disabled));
+    colWrap.style.display=isColRow?'none':'flex';
+  }
   function popupTabRenderGrid(section,i){
     const d=state.popupTabDrafts?.[i];if(!d)return;const canvas=section.querySelector('.popup-tab-canvas');const rail=section.querySelector('.popup-tab-quartile-rail');canvas.style.setProperty('--popup-cols',d.grid.cols);canvas.replaceChildren();if(rail)rail.replaceChildren();
     const rowRail=section.querySelector('.popup-tab-row-number-rail');if(rowRail){rowRail.replaceChildren();const head=document.createElement('div');head.className='popup-tab-row-number-head';head.setAttribute('aria-hidden','true');rowRail.appendChild(head);for(let r=0;r<d.grid.rows;r++){const n=document.createElement('div');n.className='popup-tab-row-number';n.textContent=String(r+1);rowRail.appendChild(n);}}
@@ -6304,9 +6330,9 @@
     const anchor=state.popupTabSelectionAnchor?.tab===i?state.popupTabSelectionAnchor:{tab:i,r:0,c:0};const selected=state.popupTabSelected?.tab===i?state.popupTabSelected:{tab:i,r:0,c:0};const minR=Math.min(anchor.r,selected.r),maxR=Math.max(anchor.r,selected.r),minC=Math.min(anchor.c,selected.c),maxC=Math.max(anchor.c,selected.c);
     if(i===0&&rail){const head=document.createElement('div');head.className='popup-tab-quartile-head';head.textContent='Quartile';rail.appendChild(head);for(let r=0;r<d.grid.rows;r++){const qLabel=document.createElement('label');qLabel.className='popup-row-quartile-toggle';qLabel.title='Use column 2 as a quartile basis';const q=document.createElement('input');q.type='checkbox';q.checked=!!d.grid.quartileRows?.[r];q.setAttribute('aria-label',`Include row ${r+1} in quartiles`);q.addEventListener('click',e=>e.stopPropagation());q.addEventListener('change',()=>{if(!Array.isArray(d.grid.quartileRows))d.grid.quartileRows=Array.from({length:d.grid.rows},()=>false);d.grid.quartileRows[r]=!!q.checked;});qLabel.appendChild(q);rail.appendChild(qLabel);}}
     for(let r=0;r<d.grid.rows;r++){const row=document.createElement('div');row.className='subject-canvas-row';for(let c=0;c<d.grid.cols;c++){const cell=normalizePopupGridCell(d.grid.cells[r][c]),b=document.createElement('button');b.type='button';b.className='subject-canvas-cell';b.dataset.row=r;b.dataset.col=c;b.tabIndex=(selected.r===r&&selected.c===c)?0:-1;b.classList.toggle('selected',selected.r===r&&selected.c===c);b.classList.toggle('range-selected',r>=minR&&r<=maxR&&c>=minC&&c<=maxC);b.classList.toggle('popup-grid-value-cell',cell.type==='value');b.classList.toggle('popup-grid-formula-cell',cell.type==='formula'||cell.type==='colrow');b.textContent=cell.content||'';b.title=(cell.type==='formula'||cell.type==='colrow')?cell.content:'';
-      b.addEventListener('click',e=>{if(e.shiftKey&&state.popupTabSelectionAnchor?.tab===i){state.popupTabSelected={tab:i,r,c};}else{state.popupTabSelected={tab:i,r,c};state.popupTabSelectionAnchor={tab:i,r,c};}popupTabRenderGrid(section,i);popupTabRenderEditor(section,i);b.focus({preventScroll:true});});
-      b.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();let nr=r,nc=c;if(e.key==='ArrowUp')nr=Math.max(0,r-1);if(e.key==='ArrowDown')nr=Math.min(d.grid.rows-1,r+1);if(e.key==='ArrowLeft')nc=Math.max(0,c-1);if(e.key==='ArrowRight')nc=Math.min(d.grid.cols-1,c+1);if(e.shiftKey&&state.popupTabSelectionAnchor?.tab===i)state.popupTabSelected={tab:i,r:nr,c:nc};else{state.popupTabSelected={tab:i,r:nr,c:nc};state.popupTabSelectionAnchor={tab:i,r:nr,c:nc};}popupTabRenderGrid(section,i);popupTabRenderEditor(section,i);requestAnimationFrame(()=>section.querySelector(`.subject-canvas-cell[data-row="${nr}"][data-col="${nc}"]`)?.focus({preventScroll:true}));}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();for(let rr=minR;rr<=maxR;rr++)for(let cc=minC;cc<=maxC;cc++)d.grid.cells[rr][cc]=blankPopupGridCell();state.popupTabSelected={tab:i,r:minR,c:minC};state.popupTabSelectionAnchor={tab:i,r:minR,c:minC};popupTabRenderGrid(section,i);popupTabRenderEditor(section,i);}});
-      row.appendChild(b);}canvas.appendChild(row);}popupTabRenderEditor(section,i);
+      b.addEventListener('click',e=>{if(e.shiftKey&&state.popupTabSelectionAnchor?.tab===i){state.popupTabSelected={tab:i,r,c};}else{state.popupTabSelected={tab:i,r,c};state.popupTabSelectionAnchor={tab:i,r,c};}popupTabRenderGrid(section,i);popupTabRenderEditor(i);b.focus({preventScroll:true});});
+      b.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();let nr=r,nc=c;if(e.key==='ArrowUp')nr=Math.max(0,r-1);if(e.key==='ArrowDown')nr=Math.min(d.grid.rows-1,r+1);if(e.key==='ArrowLeft')nc=Math.max(0,c-1);if(e.key==='ArrowRight')nc=Math.min(d.grid.cols-1,c+1);if(e.shiftKey&&state.popupTabSelectionAnchor?.tab===i)state.popupTabSelected={tab:i,r:nr,c:nc};else{state.popupTabSelected={tab:i,r:nr,c:nc};state.popupTabSelectionAnchor={tab:i,r:nr,c:nc};}popupTabRenderGrid(section,i);popupTabRenderEditor(i);requestAnimationFrame(()=>section.querySelector(`.subject-canvas-cell[data-row="${nr}"][data-col="${nc}"]`)?.focus({preventScroll:true}));}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();for(let rr=minR;rr<=maxR;rr++)for(let cc=minC;cc<=maxC;cc++)d.grid.cells[rr][cc]=blankPopupGridCell();state.popupTabSelected={tab:i,r:minR,c:minC};state.popupTabSelectionAnchor={tab:i,r:minR,c:minC};popupTabRenderGrid(section,i);popupTabRenderEditor(i);}});
+      row.appendChild(b);}canvas.appendChild(row);}popupTabRenderEditor(i);
   }
   function insertPopupTabRow(i){
     const d=state.popupTabDrafts?.[i];if(!d)return;
@@ -6363,7 +6389,7 @@
     const section=document.querySelector(`.popup-tab-config-box[data-tab="${i}"]`);
     if(!section)return;
     popupTabRenderGrid(section,i);
-    popupTabRenderEditor(section,i);
+    popupTabRenderEditor(i);
     section.querySelector('[data-delete-row]')?.toggleAttribute('disabled',state.popupTabDrafts?.[i]?.grid?.rows<=1);
     section.querySelector('[data-delete-col]')?.toggleAttribute('disabled',state.popupTabDrafts?.[i]?.grid?.cols<=1);
     if(focusCell){
@@ -6372,12 +6398,37 @@
     }
   }
 
+  function bindPopupGlobalCellEditor(){
+    const host=el('popupGlobalCellEditor');
+    if(!host||host.dataset.bound==='1')return;
+    host.dataset.bound='1';
+    host.querySelector('[data-role="cell-type"]').addEventListener('change',e=>{
+      const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i);if(!z)return;
+      z.cell.type=e.target.value;if(z.cell.type==='text')z.cell.quartile=false;if(z.cell.type==='colrow')z.cell.aggregation='sum';
+      const section=document.querySelector(`.popup-tab-config-box[data-tab="${i}"]`);if(section)popupTabRenderGrid(section,i);
+      popupTabRenderEditor(i);
+    });
+    host.querySelector('[data-role="cell-column"]').addEventListener('change',e=>{
+      const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i),chosen=e.target.value;if(!z||!chosen)return;
+      if(z.cell.type==='formula'){const cur=String(z.cell.content||'').trim();z.cell.content=cur?`${cur}${chosen}`:chosen;}else{z.cell.type='value';z.cell.content=chosen;}
+      const section=document.querySelector(`.popup-tab-config-box[data-tab="${i}"]`);if(section)popupTabRenderGrid(section,i);
+      popupTabRenderEditor(i);
+    });
+    host.querySelector('[data-role="cell-expression"]').addEventListener('input',e=>{const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i);if(z)z.cell.content=e.target.value;});
+    host.querySelector('[data-role="cell-format"]').addEventListener('change',e=>{
+      const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i);if(!z)return;
+      z.cell.numberFormat=e.target.value;z.cell.decimalPlaces=defaultTickerDecimals(z.cell.numberFormat);popupTabRenderEditor(i);
+    });
+    host.querySelector('[data-role="cell-decimals"]').addEventListener('change',e=>{const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i);if(z)z.cell.decimalPlaces=Number(e.target.value)||0;});
+    host.querySelector('[data-role="cell-aggregation"]').addEventListener('change',e=>{const i=Number(state.popupTabSelected?.tab)||0;const z=popupTabSelectedCell(i);if(z)z.cell.aggregation=e.target.value;});
+  }
+
   function renderPopupTabConfigSections(){
     const host=el('popupTabConfigSections');if(!host)return;host.replaceChildren();
     (state.popupTabDrafts||[]).forEach((tab,i)=>{
       const section=document.createElement('section');section.className=`popup-tab-config-box ${i%2?'odd':'even'}`;section.dataset.tab=i;
       const gridRows=normalizePopupGrid(tab.grid).rows,gridRowIds=normalizePopupGrid(tab.grid).rowIds||[];const filterRows=(tab.filters||[]).map((f,idx)=>{const scope=f.scope==='row'&&gridRowIds.includes(f.rowId)?'row':'all';const scopeOptions=[`<option value="all" ${scope==='all'?'selected':''}>All rows</option>`,...gridRowIds.map((id,r)=>`<option value="${esc(id)}" ${scope==='row'&&f.rowId===id?'selected':''}>Row ${r+1}</option>`)];const operator=['=','<','<=','>','>='].includes(f.operator)?f.operator:'=';return `<div class="popup-tab-filter-row"><select class="popup-tab-filter-scope" data-filter-scope="${idx}">${scopeOptions.join('')}</select><select data-filter-column="${idx}"><option value="">Choose column</option>${(state.primaryTabs?.[i]?.headers||[]).map(h=>`<option value="${esc(h)}" ${f.column===h?'selected':''}>${esc(h)}</option>`).join('')}</select><select class="popup-tab-filter-operator" data-filter-operator="${idx}">${['=','<','<=','>','>='].map(op=>`<option value="${op}" ${operator===op?'selected':''}>${op}</option>`).join('')}</select><input type="text" data-filter-value="${idx}" value="${esc(f.value||'')}" placeholder="Filter value"><button type="button" class="secondary" data-filter-remove="${idx}">×</button></div>`;}).join('');
-      section.innerHTML=`<div class="popup-tab-config-head"><div><strong>Tab: ${esc(tab.name)}</strong><span class="small muted">${i===0?'Primary store data':'Additional worksheet'}</span></div><label class="popup-marker-filter"><input type="checkbox" data-profile-filter="1" ${tab.filterOnProfile?'checked':''}> Filter on marker store profile#</label></div>${i>0?`<div class="popup-tab-filters"><div class="popup-tab-subtitle">Column filters - AND together</div><div class="popup-tab-filter-head"><span>Apply to</span><span>Column</span><span>Operator</span><span>Value</span><span aria-hidden="true"></span></div>${filterRows}<button type="button" class="secondary" data-filter-add="1">+ Add filter</button></div>`:''}<div class="subject-cell-editor popup-grid-editor"><div class="subject-cell-editor-title-row"><div><strong>Edit cell</strong> <span data-role="cell-label" class="small muted">A1</span></div>${i===0?'<div class="small muted">Tab 1 only: value/formula cells may be included in quartiles.</div>':''}</div><div class="subject-cell-editor-grid"><label>Type<select data-role="cell-type"><option value="text">Text</option><option value="value">Value</option><option value="formula">Formula</option><option value="colrow">Col / Row</option></select></label><label data-role="cell-column-wrap">Choose column<select data-role="cell-column"></select></label><label class="subject-cell-expression-field">Value / Formula<input data-role="cell-expression" type="text" autocomplete="off" placeholder="Enter text, value, or formula"></label><label>Number format<select data-role="cell-format"><option value="auto">Auto</option><option value="number">Number</option><option value="currency">Currency</option><option value="percentage">Percentage</option></select></label><label>Decimals<select data-role="cell-decimals"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Aggregation<select data-role="cell-aggregation"><option value="sum">Sum</option><option value="average">Average</option><option value="median">Median</option><option value="count">Count</option></select></label></div></div><div class="subject-canvas-wrap"><div class="subject-canvas-title popup-configured-tab-titlebar"><span>Configured output grid (appears in popup)</span><span class="popup-grid-actions"><button type="button" class="subject-canvas-add-zone" data-insert-row="1">＋ Insert row</button><button type="button" class="subject-canvas-add-zone" data-insert-col="1">＋ Insert column</button><button type="button" class="subject-canvas-add-zone popup-grid-delete-btn" data-delete-row="1">− Delete row</button><button type="button" class="subject-canvas-add-zone popup-grid-delete-btn" data-delete-col="1">− Delete column</button><button type="button" class="subject-canvas-add-zone popup-grid-clear-btn" data-clear-selection="1">Clear</button></span></div><div class="subject-canvas-scroll"><div class="popup-tab-grid-surface"><div class="popup-tab-row-number-rail" aria-hidden="true"></div><div class="popup-tab-quartile-rail${i===0?'':' is-hidden'}" aria-hidden="${i===0?'false':'true'}"></div><div class="popup-tab-grid-data"><div class="popup-tab-col-letter-head" aria-hidden="true"></div><div class="subject-canvas popup-tab-canvas" role="grid"></div></div></div></div></div>`;
+      section.innerHTML=`<div class="popup-tab-config-head"><div><strong>Tab: ${esc(tab.name)}</strong><span class="small muted">${i===0?'Primary store data':'Additional worksheet'}</span></div><label class="popup-marker-filter"><input type="checkbox" data-profile-filter="1" ${tab.filterOnProfile?'checked':''}> Filter on marker store profile#</label></div>${i>0?`<div class="popup-tab-filters"><div class="popup-tab-subtitle">Column filters - AND together</div><div class="popup-tab-filter-head"><span>Apply to</span><span>Column</span><span>Operator</span><span>Value</span><span aria-hidden="true"></span></div>${filterRows}<button type="button" class="secondary" data-filter-add="1">+ Add filter</button></div>`:''}<div class="subject-canvas-wrap"><div class="subject-canvas-title popup-configured-tab-titlebar"><span>Configured output grid (appears in popup)</span><span class="popup-grid-actions"><button type="button" class="subject-canvas-add-zone" data-insert-row="1">＋ Insert row</button><button type="button" class="subject-canvas-add-zone" data-insert-col="1">＋ Insert column</button><button type="button" class="subject-canvas-add-zone popup-grid-delete-btn" data-delete-row="1">− Delete row</button><button type="button" class="subject-canvas-add-zone popup-grid-delete-btn" data-delete-col="1">− Delete column</button><button type="button" class="subject-canvas-add-zone popup-grid-clear-btn" data-clear-selection="1">Clear</button></span></div><div class="subject-canvas-scroll"><div class="popup-tab-grid-surface"><div class="popup-tab-row-number-rail" aria-hidden="true"></div><div class="popup-tab-quartile-rail${i===0?'':' is-hidden'}" aria-hidden="${i===0?'false':'true'}"></div><div class="popup-tab-grid-data"><div class="popup-tab-col-letter-head" aria-hidden="true"></div><div class="subject-canvas popup-tab-canvas" role="grid"></div></div></div></div></div>`;
       host.appendChild(section);popupTabRenderGrid(section,i);
       section.querySelector('[data-profile-filter]').addEventListener('change',e=>state.popupTabDrafts[i].filterOnProfile=!!e.target.checked);
       section.querySelector('[data-filter-add]')?.addEventListener('click',()=>{state.popupTabDrafts[i].filters.push({column:'',value:'',operator:'=',scope:'all',rowId:''});renderPopupTabConfigSections();});
@@ -6393,18 +6444,12 @@
       section.querySelector('[data-delete-row]').disabled=state.popupTabDrafts[i].grid.rows<=1;
       section.querySelector('[data-delete-col]').disabled=state.popupTabDrafts[i].grid.cols<=1;
       section.querySelector('[data-clear-selection]').addEventListener('click',()=>{const d=state.popupTabDrafts[i],anchor=state.popupTabSelectionAnchor?.tab===i?state.popupTabSelectionAnchor:{tab:i,r:0,c:0},selected=state.popupTabSelected?.tab===i?state.popupTabSelected:{tab:i,r:0,c:0},minR=Math.min(anchor.r,selected.r),maxR=Math.max(anchor.r,selected.r),minC=Math.min(anchor.c,selected.c),maxC=Math.max(anchor.c,selected.c);for(let rr=minR;rr<=maxR;rr++)for(let cc=minC;cc<=maxC;cc++)d.grid.cells[rr][cc]=blankPopupGridCell();popupTabRenderGrid(section,i);});
-      section.querySelector('[data-role="cell-type"]').addEventListener('change',e=>{const z=popupTabSelectedCell(i);z.cell.type=e.target.value;if(z.cell.type==='text')z.cell.quartile=false;if(z.cell.type==='colrow')z.cell.aggregation='sum';popupTabRenderGrid(section,i);});
-      section.querySelector('[data-role="cell-column"]').addEventListener('change',e=>{const z=popupTabSelectedCell(i),chosen=e.target.value;if(!chosen)return;if(z.cell.type==='formula'){const cur=String(z.cell.content||'').trim();z.cell.content=cur?`${cur}${chosen}`:chosen;}else{z.cell.type='value';z.cell.content=chosen;}popupTabRenderGrid(section,i);});
-      section.querySelector('[data-role="cell-expression"]').addEventListener('input',e=>{const z=popupTabSelectedCell(i);z.cell.content=e.target.value;});
-      section.querySelector('[data-role="cell-format"]').addEventListener('change',e=>{const z=popupTabSelectedCell(i);z.cell.numberFormat=e.target.value;z.cell.decimalPlaces=defaultTickerDecimals(z.cell.numberFormat);popupTabRenderEditor(section,i);});
-      section.querySelector('[data-role="cell-decimals"]').addEventListener('change',e=>{const z=popupTabSelectedCell(i);z.cell.decimalPlaces=Number(e.target.value)||0;});
-      section.querySelector('[data-role="cell-aggregation"]').addEventListener('change',e=>{const z=popupTabSelectedCell(i);z.cell.aggregation=e.target.value;});
     });
   }
 
   function openPopupConfig(){
     if(!state.headers.length||!state.rows.length){alert('Load a financial workbook before configuring popups.');return;}
-    if(!state.popupHeader)loadPopupHeaderConfig();state.popupHeaderDraft=normalizePopupHeader(state.popupHeader);if(!Array.isArray(state.popupConfig)||!state.popupConfig.length)loadPopupConfig();state.popupConfigDraft=state.popupConfig.map(normalizePopupField);loadPopupTabConfigs();state.popupTabSelected={tab:0,r:0,c:0};state.popupTabSelectionAnchor={tab:0,r:0,c:0};renderPopupHeaderConfig();bindPopupHeaderConfig();state.popupTickerDraft=(state.popupTickerMetrics||[]).map(m=>({...m}));renderPopupTabConfigSections();el('popupDialog').showModal();
+    if(!state.popupHeader)loadPopupHeaderConfig();state.popupHeaderDraft=normalizePopupHeader(state.popupHeader);if(!Array.isArray(state.popupConfig)||!state.popupConfig.length)loadPopupConfig();state.popupConfigDraft=state.popupConfig.map(normalizePopupField);loadPopupTabConfigs();state.popupTabSelected={tab:0,r:0,c:0};state.popupTabSelectionAnchor={tab:0,r:0,c:0};bindPopupGlobalCellEditor();renderPopupHeaderConfig();bindPopupHeaderConfig();state.popupTickerDraft=(state.popupTickerMetrics||[]).map(m=>({...m}));renderPopupTabConfigSections();popupTabRenderEditor(0);el('popupDialog').showModal();
   }
   function applyPopupConfig(){
     for(const [i,t] of (state.popupTabDrafts||[]).entries()){const issues=popupGridCircularIssues(normalizePopupGrid(t.grid));if(issues.length){alert(`Tab ${i+1} has invalid Col / Row references:\n\n${issues.slice(0,8).join('\n')}`);return;}}

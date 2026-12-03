@@ -1631,7 +1631,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog .popup-tab-config-sections{max-height:none;overflow:visible;padding:14px 0 0;}
 .popup-config-dialog .popup-tab-config-box .subject-canvas-scroll{max-height:240px;overflow:auto;}
 
-/* v1.394: keep Popup Configuration header height unchanged while moving footer actions into the header. */
+/* v1.395: keep Popup Configuration header height unchanged while moving footer actions into the header. */
 .popup-config-dialog-header{align-items:center;min-height:0;}
 .popup-config-dialog-title{min-width:0;flex:1 1 auto;}
 .popup-config-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;white-space:nowrap;}
@@ -1639,3 +1639,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog-actions button{margin:0;}
 @media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
 @media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
+/* v1.395: unified popup cell editor stays fixed beneath the dialog header; all other popup config scrolls. */
+.popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border-top:1px solid #d7dde2;border-bottom:1px solid #d7dde2;background:#f7f9fa;}
+.popup-config-dialog .popup-global-cell-editor .subject-cell-editor-title-row{margin-bottom:5px;}
+.popup-config-dialog .popup-global-cell-editor .subject-cell-editor-grid{gap:8px;}
