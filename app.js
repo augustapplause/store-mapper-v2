@@ -1,4 +1,4 @@
-/* Store Explorer - v1.396
+/* Store Explorer - v1.397
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -6151,7 +6151,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.396.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.397.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
@@ -6302,7 +6302,7 @@
     if(!host||!sel)return;
     const {cell,r,c}=sel;
     const tabName=state.popupTabDrafts?.[i]?.name || `Tab ${i+1}`;
-    host.querySelector('[data-role="cell-label"]').textContent=`${tabName} → ${popupCellLabel(r,c)}`;
+    host.querySelector('[data-role="cell-message"]').innerHTML=`<strong>Edit cell</strong> ${esc(tabName)} → ${esc(popupCellLabel(r,c))}`;
     host.querySelector('[data-role="cell-context-note"]').textContent=i===0?'Primary store data':'Store-profile popup grid';
     host.querySelector('[data-role="cell-type"]').value=cell.type;
     const col=host.querySelector('[data-role="cell-column"]');
