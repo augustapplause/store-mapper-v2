@@ -1624,7 +1624,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 @media (max-width:900px){.popup-header-config-title,.popup-configured-tab-titlebar{align-items:flex-start;flex-direction:column;}.popup-header-config-title #popupTickerConfigBtn{margin-left:0;}.popup-grid-actions{justify-content:flex-start;}}
 
 /* v1.392: Popup Configuration full-height modal and single shared vertical scroll. */
-.popup-config-dialog{height:calc(100vh - 80px) !important;max-height:calc(100vh - 80px) !important;min-height:0 !important;margin:auto !important;}
+.popup-config-dialog{height:calc(100vh - 20px) !important;max-height:calc(100vh - 20px) !important;min-height:0 !important;margin:auto !important;}
 .popup-config-dialog > form{height:100% !important;max-height:none !important;min-height:0 !important;}
 .popup-config-dialog .popup-config-main{overflow:hidden;padding:0;display:flex;flex:1;min-height:0;}
 .popup-config-dialog .popup-config-scroll{flex:1;min-height:0;overflow:auto;padding:14px 17px;}
