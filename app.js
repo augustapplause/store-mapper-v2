@@ -1,4 +1,4 @@
-/* Store Explorer - v1.391
+/* Store Explorer - v1.392
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -6151,7 +6151,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.391.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.392.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
@@ -6323,7 +6323,7 @@
     }
     state.popupTabSelected={tab:i,r:rowIndex,c:Math.min(Number(selected.c)||0,d.grid.cols-1)};
     state.popupTabSelectionAnchor={tab:i,r:rowIndex,c:Math.min(Number(selected.c)||0,d.grid.cols-1)};
-    renderPopupTabConfigSections();
+    refreshPopupTabSection(i,true);
   }
   function insertPopupTabColumn(i){
     const d=state.popupTabDrafts?.[i];if(!d)return;
@@ -6333,7 +6333,7 @@
     d.grid.cols+=1;
     state.popupTabSelected={tab:i,r:Math.min(Number(selected.r)||0,d.grid.rows-1),c:colIndex};
     state.popupTabSelectionAnchor={tab:i,r:Math.min(Number(selected.r)||0,d.grid.rows-1),c:colIndex};
-    renderPopupTabConfigSections();
+    refreshPopupTabSection(i,true);
   }
   function deletePopupTabRow(i){
     const d=state.popupTabDrafts?.[i];if(!d||d.grid.rows<=1)return;
@@ -6346,7 +6346,7 @@
     if(Array.isArray(d.filters)&&rowId){d.filters=d.filters.filter(f=>!(f?.scope==='row'&&f.rowId===rowId));}
     const nextR=Math.min(rowIndex,d.grid.rows-1),nextC=Math.min(Number(selected.c)||0,d.grid.cols-1);
     state.popupTabSelected={tab:i,r:nextR,c:nextC};state.popupTabSelectionAnchor={tab:i,r:nextR,c:nextC};
-    renderPopupTabConfigSections();
+    refreshPopupTabSection(i,true);
   }
   function deletePopupTabColumn(i){
     const d=state.popupTabDrafts?.[i];if(!d||d.grid.cols<=1)return;
@@ -6356,9 +6356,22 @@
     d.grid.cols=Math.max(1,d.grid.cols-1);
     const nextR=Math.min(Number(selected.r)||0,d.grid.rows-1),nextC=Math.min(colIndex,d.grid.cols-1);
     state.popupTabSelected={tab:i,r:nextR,c:nextC};state.popupTabSelectionAnchor={tab:i,r:nextR,c:nextC};
-    renderPopupTabConfigSections();
+    refreshPopupTabSection(i,true);
   }
   function popupTabGridToLegacyFields(){const d=state.popupTabDrafts?.[0];if(!d)return [];const out=[];for(let r=0;r<d.grid.rows;r++){const row=d.grid.cells[r]||[];const basis=normalizePopupGridCell(row[1]);const useQuartile=!!d.grid.quartileRows?.[r];for(let c=0;c<row.length;c++){const cell=normalizePopupGridCell(row[c]),f=String(cell.content||'').trim();if(!f||cell.type==='text'||cell.type==='colrow')continue;const prev=row[c-1];const title=prev&&normalizePopupGridCell(prev).type==='text'&&String(prev.content||'').trim()?String(prev.content).trim():f;out.push(normalizePopupField({formula:f,title,numberFormat:cell.numberFormat,decimalPlaces:cell.decimalPlaces,quartile:c===1&&useQuartile&&basis.type!=='text'}));}}return out;}
+  function refreshPopupTabSection(i,focusCell=false){
+    const section=document.querySelector(`.popup-tab-config-box[data-tab="${i}"]`);
+    if(!section)return;
+    popupTabRenderGrid(section,i);
+    popupTabRenderEditor(section,i);
+    section.querySelector('[data-delete-row]')?.toggleAttribute('disabled',state.popupTabDrafts?.[i]?.grid?.rows<=1);
+    section.querySelector('[data-delete-col]')?.toggleAttribute('disabled',state.popupTabDrafts?.[i]?.grid?.cols<=1);
+    if(focusCell){
+      const sel=popupTabSelectedCell(i);
+      if(sel)requestAnimationFrame(()=>section.querySelector(`.subject-canvas-cell[data-row="${sel.r}"][data-col="${sel.c}"]`)?.focus({preventScroll:true}));
+    }
+  }
+
   function renderPopupTabConfigSections(){
     const host=el('popupTabConfigSections');if(!host)return;host.replaceChildren();
     (state.popupTabDrafts||[]).forEach((tab,i)=>{
