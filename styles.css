@@ -1639,7 +1639,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog-actions button{margin:0;}
 @media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
 @media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
-/* v1.398: popup cell editor visual refinement. */
+/* v1.399: popup cell editor visual refinement. */
 .popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border:3px solid #7f9db8;background:#edf8f0;border-radius:0;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-title-row{margin-bottom:5px;}
 .popup-config-dialog .popup-global-cell-editor .popup-edit-cell-message{font-size:14px;font-weight:500;line-height:1.2;color:#e53935;}
