@@ -1232,7 +1232,13 @@
     const markers=[];
     for(const cfg of configs){
       const q=result.quadrants[cfg.key];
+      const pathId=`rx-corner-path-${cfg.key.toLowerCase()}`;
+      const cornerPlaceholder=`<svg class="rx-corner-label" viewBox="0 0 92 104" aria-hidden="true">
+        <defs><path id="${pathId}" d="M 5 7 H 82 V 95" pathLength="1"></path></defs>
+        <text><textPath href="#${pathId}" startOffset="0%">CORNER TEXT</textPath></text>
+      </svg>`;
       const html=`<div class="rx-quadrant-card" style="transform:rotate(${cfg.rotation}deg)">
+        ${cornerPlaceholder}
         <div class="rx-quadrant-card-title">${cfg.key}</div>
         <div class="rx-quadrant-card-area">${result.areaKm2.toFixed(2)} km² SURROUNDING</div>
         <div class="rx-q-rows">${rows(q)}</div>
@@ -1322,7 +1328,7 @@
       players.push({key,label:key.replace(/ \(Sq\. Ft\.\)/,'').replace('Competitor Chain 1 km','Chain Competition 1 km').replace('Amenity Retail 1 km','Retail Amenities 1 km').replace('Amenity Health 1 km','Health / Services 1 km'), value, reference:Number(spec.mean), delta:Number(spec.coef)*((value-Number(spec.mean))/Number(spec.sd))});
     }
     const beauty=String(result.beauty||'').trim().toUpperCase();
-    players.push({key:'beauty',label:'Beauty Boutique',value:beauty,reference:'',delta:Number(FS_REGRESSION_MODEL.beauty[beauty]||0)});
+    players.push({key:'beauty',label:`Cosmetics — ${beauty||'Unspecified'}`,value:beauty,reference:'',delta:Number(FS_REGRESSION_MODEL.beauty[beauty]||0)});
     players.push({key:'regionalMajorMall',label:'Regional Major Mall',value:!!result.regionalMajorMall,reference:false,delta:result.regionalMajorMall?Number(FS_REGRESSION_MODEL.categorical['REGIONAL MAJOR MALL']||0):0});
     return players;
   }
