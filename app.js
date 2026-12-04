@@ -137,7 +137,7 @@
     selectedGroupKey: null,
     selectedStoreRow: null,
     csdGeo: null,
-    daCache: new Map(), currentDaProvince: null, daLayer: null, daSelectionResult: null, showDaOverlay: true, selectedDAId: null, selectedDAHighlightLayer: null,
+    daCache: new Map(), currentDaProvince: null, daLayer: null, daSelectionResult: null, showDaOverlay: true, selectedDAIds: new Set(), selectedDAHighlightLayer: null,
     csdLookupGeo: null, csdLookupLoading: false, csdLookupPromise: null, csdLookupIndex: new Map(), csdLookupCellSize: 0.5, csdProvinceBBoxes: new Map(), lastHeaderCsdKey: null, headerLookupReady: false, headerLookupPointKey: null,
     markerCluster: null, markers: [], secondaryLocationLayer: null, secondaryCanvasLayer: null, secondaryLocations: [], secondaryHeaders: [], secondaryLatColumn: null, secondaryLonColumn: null, secondaryCompetitorColumn: null, secondaryFileName: null, secondaryPopupConfig: null, secondaryHoverColumn: null, secondarySpatialIndex: null, secondarySpatialItems: [], secondaryVisible: false, secondaryHoverRow: null, secondaryEdits: {}, secondaryHitRadiusPx: 10, secondaryPopupItem: null, secondaryPopupLayer: null, secondaryPopupSvg: null, secondaryPopupCard: null, secondaryPopupResizeObserver: null, amenityAssetState: {status:'idle', promise:null, buffer:null, meta:null, gridIndex:null}, amenityNamesAssetState: {status:'idle', promise:null, buffer:null, meta:null}, amenityPopupCache: new Map(), spiderfyGroup: null, spiderfyOriginalPositions: new Map(), navigationResultLayer:null, navigationResultAnimation:null, navigationResultLatLng:null, navigationResultKind:null, navigationResultStoreRow:null, navigationResultStoreColor:null, navigationResultStoreRippleTimer:null,
     municipalityLabelLayer:null, municipalityLabelIndex:new Map(), municipalityLabels:[], municipalityLabelCellSize:1,
@@ -180,64 +180,44 @@
   state.municipalityLabelLayer = L.layerGroup().addTo(map);
   const secondaryMarkerPane = map.createPane('secondaryMarkerPane');
   const SECONDARY_MARKER_ASSET='Red-Ball-Transparent.png';
-  let SECONDARY_MARKER_ICONS = [
-    {key:'calgary coop',label:'Calgary Coop',asset:'calgary coop.png'},
-    {key:'calgary co-op',label:'Calgary Co-op',asset:'calgary co-op.png'},
-    {key:'freshco',label:'FreshCo',asset:'freshco.png'},
-    {key:'brunet',label:'Brunet',asset:'brunet.png'},
-    {key:'metro',label:'Metro',asset:'metro.png'},
-    {key:'safeway (sobeys)',label:'SAFEWAY (SOBEYS)',asset:'safeway.png'},
-    {key:'sobeys',label:'Sobeys',asset:'sobeys.png'},
-    {key:'pharmacie jean coutu',label:'Pharmacie Jean Coutu',asset:'pharmacie jean coutu.png'},
-    {key:'wal-mart',label:'Wal-Mart',asset:'wal-mart.png'},
-    {key:'sav-on foods',label:'Sav-On Foods',asset:'sav-on foods.png'}
-  ];
+  let SECONDARY_MARKER_ICONS = [];
 
-  const SECONDARY_MARKER_ICON_MANIFEST_DATA = [
-    {key:'calgary coop',label:'Calgary Coop',asset:'calgary coop.png',defaultSize:17},
-    {key:'calgary co-op',label:'Calgary Co-op',asset:'calgary co-op.png',defaultSize:17},
-    {key:'freshco',label:'FreshCo',asset:'freshco.png',defaultSize:17},
-    {key:'brunet',label:'Brunet',asset:'brunet.png',defaultSize:17},
-    {key:'metro',label:'Metro',asset:'metro.png',defaultSize:17},
-    {key:'safeway (sobeys)',label:'SAFEWAY (SOBEYS)',asset:'safeway (sobeys).png',defaultSize:17},
-    {key:'sobeys',label:'Sobeys',asset:'sobeys.png',defaultSize:17},
-    {key:'pharmacie jean coutu',label:'Pharmacie Jean Coutu',asset:'pharmacie jean coutu.png',defaultSize:17},
-    {key:'wal-mart',label:'Wal-Mart',asset:'wal-mart.png',defaultSize:17},
-    {key:'sav-on foods',label:'Sav-On Foods',asset:'sav-on foods.png',defaultSize:17}
-  ];
   const secondaryMarkerImageCache = new Map();
 
+  const SECONDARY_MARKER_ICON_MANIFEST_URL='https://raw.githubusercontent.com/augustapplause/storeexplorer/main/secondary-marker-icons.json';
+  const SECONDARY_MARKER_ICON_CACHE_KEY='store_explorer_secondary_marker_manifest_v1';
   async function loadSecondaryMarkerIconManifest(){
     try{
-      const next=SECONDARY_MARKER_ICON_MANIFEST_DATA
+      const response=await fetch(SECONDARY_MARKER_ICON_MANIFEST_URL,{cache:'no-store'});
+      if(!response.ok)throw new Error(`HTTP ${response.status}`);
+      const manifest=await response.json();
+      if(!Array.isArray(manifest))throw new Error('Marker icon manifest must be an array.');
+      const next=manifest
         .filter(item=>item&&typeof item.key==='string'&&typeof item.label==='string'&&typeof item.asset==='string')
-        .map(item=>({key:item.key.toLowerCase(),label:item.label,asset:item.asset,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)}));
-      if(!next.length)throw new Error('Embedded marker manifest contains no valid icons.');
+        .map(item=>{
+          const assetUrl=new URL(item.asset,SECONDARY_MARKER_ICON_MANIFEST_URL).href;
+          return {key:item.key.toLowerCase(),label:item.label,asset:assetUrl,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)};
+        });
+      if(!next.length)throw new Error('Marker icon manifest contains no valid icons.');
       SECONDARY_MARKER_ICONS=next;
-
-      // Preserve a user's prior Safeway size when migrating the old hard-coded key.
-      const saved=state.markerConfig?.secondaryIconSizes;
-      if(saved&&saved.safeway!==undefined&&saved['safeway (sobeys)']===undefined){
-        saved['safeway (sobeys)']=saved.safeway;
-      }
-      if(state.markerConfig){
-        const existing=state.markerConfig.secondaryIconSizes||{};
-        const nextSizes=Object.fromEntries(SECONDARY_MARKER_ICONS.map(icon=>[
-          icon.key,
-          normalizeMarkerSize(existing[icon.key]??icon.defaultSize??17,6,48,icon.defaultSize??17)
-        ]));
-        state.markerConfig.secondaryIconSizes=nextSizes;
-        saveMarkerConfig();
-      }
       secondaryMarkerImageCache.clear();
-      if(typeof renderSecondaryIconConfig==='function')renderSecondaryIconConfig();
-      if(typeof refreshMarkerConfigUI==='function')refreshMarkerConfigUI();
-      if(typeof bindMarkerConfigInputs==='function')bindMarkerConfigInputs();
-      state.secondaryCanvasLayer?.redraw();
+      try{localStorage.setItem(SECONDARY_MARKER_ICON_CACHE_KEY,JSON.stringify(manifest));}catch(_){ }
+      return SECONDARY_MARKER_ICONS;
     }catch(err){
-      console.warn('Secondary marker icon manifest unavailable; using built-in fallback list.',err);
+      console.error('Secondary marker icon manifest unavailable from GitHub.',err);
+      try{
+        const cached=JSON.parse(localStorage.getItem(SECONDARY_MARKER_ICON_CACHE_KEY)||'null');
+        if(Array.isArray(cached)){
+          const next=cached
+            .filter(item=>item&&typeof item.key==='string'&&typeof item.label==='string'&&typeof item.asset==='string')
+            .map(item=>({key:item.key.toLowerCase(),label:item.label,asset:new URL(item.asset,SECONDARY_MARKER_ICON_MANIFEST_URL).href,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)}));
+          if(next.length){SECONDARY_MARKER_ICONS=next;secondaryMarkerImageCache.clear();return SECONDARY_MARKER_ICONS;}
+        }
+      }catch(_){ }
+      SECONDARY_MARKER_ICONS=[];
+      secondaryMarkerImageCache.clear();
+      return SECONDARY_MARKER_ICONS;
     }
-    return SECONDARY_MARKER_ICONS;
   }
   function secondaryIconKey(value){ return String(value ?? '').toLowerCase(); }
   function secondaryIconForRow(row){
@@ -753,7 +733,7 @@
     fitMapProgrammatically(CONFIG.canadaBounds,{padding:[8,8]});setDaTestStatus('Census Query is dormant until a circle or rectangle is drawn.');updateSelection();
   }
 
-  function clearDaOverlay(){if(state.daLayer){map.removeLayer(state.daLayer);state.daLayer=null;} if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;} state.selectedDAId=null; state.currentDaProvince=null;}
+  function clearDaOverlay(){if(state.daLayer){map.removeLayer(state.daLayer);state.daLayer=null;} if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;} state.selectedDAIds=new Set(); state.currentDaProvince=null;}
   function clamp(v,a,b){return Math.min(Math.max(v,a),b);}
   function setMapLoading(on){el('mapLoading').classList.toggle('hidden',!on);}
 
@@ -1423,7 +1403,7 @@
     const baseLabel='Baseline / intercept';
     const baseWidth=Math.max(1,Math.min(50,Math.abs(a.displayBaseline)/max*50));
     const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
-    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-tail-spectrum" aria-label="Tail position spectrum"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><div class="regression-tail-track"><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" aria-label="Tail position not yet scored"></b></div><span class="regression-tail-label regression-tail-right">Risk of overperforming</span></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
+    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-tail-spectrum" aria-label="Tail position spectrum"><div class="regression-tail-track"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><span class="regression-tail-label regression-tail-middle" aria-hidden="true"></span><span class="regression-tail-label regression-tail-right">Risk of overperforming</span><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" aria-label="Tail position not yet scored"></b></div></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
   }
 
   function clearRegressionFrontSalesResult(){
@@ -5550,30 +5530,35 @@
 
   function clearSelectedDaHighlight(){
     if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;}
-    state.selectedDAId=null;
+    state.selectedDAIds=new Set();
     const list=el('censusDaList');
     list?.querySelectorAll('.census-da-row.is-selected').forEach(node=>node.classList.remove('is-selected'));
   }
 
-  function highlightSelectedDa(daId){
+  function highlightSelectedDa(daId,{multi=false}={}){
     const id=String(daId||'').trim();
     if(!id)return;
     const selected=state.daSelectionResult?.selected || [];
     const match=selected.find(item=>String(DA_ENGINE.getId(item.feature)||'').trim()===id);
     if(!match)return;
-    if(state.selectedDAId===id){
-      clearSelectedDaHighlight();
-      return;
+    const ids=new Set(state.selectedDAIds instanceof Set?state.selectedDAIds:[]);
+    if(multi){
+      if(ids.has(id)) ids.delete(id); else ids.add(id);
+    }else{
+      if(ids.size===1 && ids.has(id)){ ids.clear(); } else { ids.clear(); ids.add(id); }
     }
+    state.selectedDAIds=ids;
     if(state.selectedDAHighlightLayer)map.removeLayer(state.selectedDAHighlightLayer);
-    state.selectedDAId=id;
-    state.selectedDAHighlightLayer=L.geoJSON(match.feature,{
-      pane:'selectedDaHighlightPane',
-      interactive:false,
-      style:{color:'#ff9d2e',weight:4,opacity:1,fill:false}
-    }).addTo(map);
+    const features=selected.filter(item=>ids.has(String(DA_ENGINE.getId(item.feature)||'').trim())).map(item=>item.feature);
+    if(features.length){
+      state.selectedDAHighlightLayer=L.geoJSON(turf.featureCollection(features),{
+        pane:'selectedDaHighlightPane',
+        interactive:false,
+        style:{color:'#ff9d2e',weight:4,opacity:1,fill:false}
+      }).addTo(map);
+    }
     const list=el('censusDaList');
-    list?.querySelectorAll('.census-da-row').forEach(node=>node.classList.toggle('is-selected',node.dataset.daId===id));
+    list?.querySelectorAll('.census-da-row').forEach(node=>node.classList.toggle('is-selected',ids.has(node.dataset.daId)));
   }
 
   // Renderer is a consumer only: geographic membership is decided exclusively by DA_ENGINE.select().
@@ -5623,7 +5608,7 @@
       } else {
         list.innerHTML = detail.map(item => {
           const a = censusAttributes(item.feature);
-          const daId=DA_ENGINE.getId(item.feature) || ''; return `<div class="census-da-row" data-da-id="${esc(daId)}" role="button" tabindex="0" aria-pressed="${state.selectedDAId===String(daId)}"><span>${esc(daId || '—')}</span><span>${fmtInt(a.totalPopulation)}</span><span>${fmtInt(a.population65Plus)}</span><span>${fmtInt(a.population40Plus)}</span><span>${item.overlapPct.toFixed(1)}%</span></div>`;
+          const daId=DA_ENGINE.getId(item.feature) || ''; return `<div class="census-da-row" data-da-id="${esc(daId)}" role="button" tabindex="0" aria-pressed="${state.selectedDAIds instanceof Set && state.selectedDAIds.has(String(daId))}"><span>${esc(daId || '—')}</span><span>${fmtInt(a.totalPopulation)}</span><span>${fmtInt(a.population65Plus)}</span><span>${fmtInt(a.population40Plus)}</span><span>${item.overlapPct.toFixed(1)}%</span></div>`;
         }).join('');
       }
     }
@@ -5834,7 +5819,7 @@
   // ---------- Marker configuration ----------
   const MARKER_CONFIG_STORAGE_KEY='store_explorer_marker_config_v1';
   function defaultSecondaryIconSizes(){
-    return Object.fromEntries(SECONDARY_MARKER_ICONS.map(icon=>[icon.key,11]));
+    return Object.fromEntries(SECONDARY_MARKER_ICONS.map(icon=>[icon.key,normalizeMarkerSize(icon.defaultSize,6,48,17)]));
   }
   function loadMarkerConfig(){
     const defaults={primarySize:22,secondarySize:11,secondaryIconSizes:defaultSecondaryIconSizes()};
@@ -5842,21 +5827,17 @@
       const raw=localStorage.getItem(MARKER_CONFIG_STORAGE_KEY);
       const parsed=raw?JSON.parse(raw):{};
       const savedIconSizes=parsed?.secondaryIconSizes && typeof parsed.secondaryIconSizes==='object' ? parsed.secondaryIconSizes : {};
-      // Migrate the prior Safeway key to the new SAFEWAY (SOBEYS) manifest key.
       if(savedIconSizes.safeway!==undefined && savedIconSizes['safeway (sobeys)']===undefined){
         savedIconSizes['safeway (sobeys)']=savedIconSizes.safeway;
       }
-      // Preserve every saved icon size, including icons that were added to the manifest
-      // after the user's previous session. The old code only copied keys that existed in
-      // the built-in icon list, so newly manifested icons fell back to their JSON default.
       const iconSizes={...defaultSecondaryIconSizes()};
       Object.entries(savedIconSizes).forEach(([key,value])=>{
         if(typeof key==='string' && Number.isFinite(Number(value))){
-          iconSizes[key.toLowerCase()]=normalizeMarkerSize(value,6,48,11);
+          iconSizes[key.toLowerCase()]=normalizeMarkerSize(value,6,48,iconSizes[key.toLowerCase()]??17);
         }
       });
       SECONDARY_MARKER_ICONS.forEach(icon=>{
-        if(Number.isFinite(Number(iconSizes[icon.key]))) iconSizes[icon.key]=normalizeMarkerSize(iconSizes[icon.key],6,48,11);
+        iconSizes[icon.key]=normalizeMarkerSize(iconSizes[icon.key]??icon.defaultSize??17,6,48,icon.defaultSize??17);
       });
       state.markerConfig={
         primarySize:Number.isFinite(Number(parsed?.primarySize))?Math.max(8,Math.min(64,Number(parsed.primarySize))):defaults.primarySize,
@@ -5873,7 +5854,7 @@
     if(s)s.value=String(state.markerConfig.secondarySize);
     SECONDARY_MARKER_ICONS.forEach(icon=>{
       const input=el(`secondaryIconSize_${icon.key.replace(/[^a-z0-9]+/g,'_')}`);
-      if(input)input.value=String(state.markerConfig.secondaryIconSizes?.[icon.key]??11);
+      if(input)input.value=String(state.markerConfig.secondaryIconSizes?.[icon.key]??icon.defaultSize??17);
     });
     const status=el('markerConfigStatus');
     if(status)status.textContent=`Primary ${state.markerConfig.primarySize}px • Secondary ${state.markerConfig.secondarySize}px • Branded secondary icons ${Math.min(...SECONDARY_MARKER_ICONS.map(icon=>Number(state.markerConfig.secondaryIconSizes?.[icon.key]??11)))}–${Math.max(...SECONDARY_MARKER_ICONS.map(icon=>Number(state.markerConfig.secondaryIconSizes?.[icon.key]??11)))}px`;
@@ -5882,7 +5863,7 @@
     const wrap=el('secondaryMarkerIconConfig'); if(!wrap)return;
     wrap.innerHTML=SECONDARY_MARKER_ICONS.map(icon=>{
       const id=`secondaryIconSize_${icon.key.replace(/[^a-z0-9]+/g,'_')}`;
-      return `<label class="marker-config-row marker-config-icon-row" for="${id}"><span><img class="marker-config-icon-preview" src="${esc(icon.asset)}" alt="">${esc(icon.label)}</span><input id="${id}" type="number" min="6" max="48" step="1" value="11"><span>px</span></label>`;
+      return `<label class="marker-config-row marker-config-icon-row" for="${id}"><span><img class="marker-config-icon-preview" src="${esc(icon.asset)}" alt="">${esc(icon.label)}</span><input id="${id}" type="number" min="6" max="48" step="1" value="${icon.defaultSize??17}"><span>px</span></label>`;
     }).join('');
   }
   function applyPrimaryMarkerConfig(){
@@ -7422,8 +7403,8 @@
   el('censusThreshold').addEventListener('input',()=>{ state.filterCensusCache=new WeakMap(); state.popupQuartileDistributionCache.clear(); state.popupCensusCache.clear(); clearTimeout(state.daThresholdTimer); state.daThresholdTimer=setTimeout(()=>scheduleCensusQuery(0,'threshold change'),250); });
   el('censusDaList')?.addEventListener('scroll',()=>syncCensusDaHeaderScroll());
   window.addEventListener('resize',()=>syncCensusDaHeaderScroll());
-  el('censusDaList')?.addEventListener('click',event=>{ const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
-  el('censusDaList')?.addEventListener('keydown',event=>{ if(event.key!=='Enter'&&event.key!==' ')return; const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
+  el('censusDaList')?.addEventListener('click',event=>{ const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId,{multi:!!(event.shiftKey||event.ctrlKey||event.metaKey)}); });
+  el('censusDaList')?.addEventListener('keydown',event=>{ if(event.key!=='Enter'&&event.key!==' ')return; const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId,{multi:event.shiftKey||event.ctrlKey||event.metaKey}); });
   el('showSelectedDAs')?.addEventListener('change',(event)=>{
     state.showDaOverlay = !!event.target.checked;
     clearDaOverlay();
@@ -7452,10 +7433,10 @@
   el('helpReset').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();state.helpConfig={...HELP_DEFAULTS};renderHelpConfig();});
   applyAllHelpTooltips();
   loadHeaderCsdLookup();
-  // Load the user's saved marker sizes BEFORE the icon manifest is allowed to merge/save.
-  // The manifest may add new icon types, but must never overwrite existing user settings.
-  loadMarkerConfig();
+  // The repository manifest is the first-run marker source of truth.
+  // User changes saved in localStorage override those manifest defaults.
   loadSecondaryMarkerIconManifest().finally(()=>{
+    loadMarkerConfig();
     initMarkerConfig(true);
     updateSelection();
     updateHeaderGeography();
