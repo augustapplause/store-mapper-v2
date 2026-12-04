@@ -1563,7 +1563,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .filter-dialog-header{align-items:flex-start;gap:18px}.filter-dialog-header>div:first-child{min-width:0;flex:1 1 auto}.filter-source-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto;margin-top:1px}.filter-source-controls label{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.filter-source-controls select{min-width:190px;max-width:260px;height:34px}
 @media (max-width:760px){.filter-source-controls{width:100%;margin-top:8px}.filter-source-controls select{flex:1;min-width:0;max-width:none}.filter-dialog-header{flex-wrap:wrap}}
 .estimated-potential-regression-row{display:grid;grid-template-columns:40px 12px 30px 12px 50px 80px;column-gap:3px;align-items:center;padding:7px 5px 1px;box-sizing:border-box;border-top:0;font-size:11px;color:#1c2530;white-space:nowrap;}
-.estimated-potential-regression-result{grid-column:5 / span 2;display:grid;grid-template-columns:50px 80px;column-gap:3px;width:133px;border:0;background:transparent;color:#5f5a31;padding:0;text-align:left;font:inherit;font-size:11px;font-weight:500;cursor:pointer;align-items:center;}
+.estimated-potential-regression-result{grid-column:5 / span 2;display:grid;grid-template-columns:50px 80px;column-gap:3px;width:133px;border:0;background:transparent;color:#5f5a31;padding:0;text-align:left;font:inherit;font-size:11px;font-weight:500;cursor:pointer;align-items:center;} .estimated-potential-regression-result.is-attribution{grid-column:1 / -1;width:100%;display:block;padding:8px 7px 7px;margin-top:5px;background:#f6faf7;border:1px solid #cfe3d5;color:#1c2530;white-space:normal;text-align:left;box-sizing:border-box;cursor:pointer;}
 .estimated-potential-regression-result:hover{text-decoration:underline;}
 .estimated-potential-regression-result>strong{font-variant-numeric:tabular-nums;text-align:right;font-weight:500;}
 .estimated-potential-regression-label{font-weight:500;color:#c62828;text-align:left;}
@@ -1639,7 +1639,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog-actions button{margin:0;}
 @media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
 @media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
-/* v1.399: popup cell editor visual refinement. */
+/* v1.401: popup cell editor visual refinement. */
 .popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border:3px solid #7f9db8;background:#edf8f0;border-radius:0;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-title-row{margin-bottom:5px;}
 .popup-config-dialog .popup-global-cell-editor .popup-edit-cell-message{font-size:14px;font-weight:500;line-height:1.2;color:#e53935;}
@@ -1658,3 +1658,31 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog #popupTickerConfigBtn{appearance:none;border:1px solid #2e4d66;border-radius:7px;padding:8px 12px;background:linear-gradient(#4f84ae,#356a93);color:#fff !important;font-size:12px;font-weight:500;box-shadow:0 2px 0 #244b68,0 3px 7px rgba(0,0,0,.18);cursor:pointer;}
 .popup-config-dialog #popupTickerConfigBtn:hover:not(:disabled){filter:brightness(.98);}
 .popup-config-dialog #popupTickerConfigBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #244b68,0 2px 4px rgba(0,0,0,.14);}
+
+/* v1.401: regression driver/effect attribution view. */
+.regression-attribution-card{width:100%;box-sizing:border-box;}
+.regression-attribution-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:5px;}
+.regression-attribution-head strong{display:block;font-size:11px;line-height:13px;font-weight:800;color:#111;}
+.regression-attribution-head span{display:block;margin-top:1px;font-size:9px;color:#5d6b73;}
+.regression-attribution-edit{border:1px solid #b7c9d4;background:#fff;color:#111;padding:2px 6px;font-size:9px;font-weight:600;cursor:pointer;}
+.regression-attribution-prediction{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #dfe9e3;border-bottom:1px solid #dfe9e3;padding:4px 0;margin-bottom:4px;}
+.regression-attribution-prediction span{font-size:10px;font-weight:700;color:#111;}
+.regression-attribution-prediction strong{font-size:15px;font-weight:800;color:#111;font-variant-numeric:tabular-nums;}
+.regression-attribution-axis{display:grid;grid-template-columns:1fr auto 1fr;font-size:8px;color:#6b7780;margin:2px 0 2px;}
+.regression-attribution-axis span:nth-child(2){font-weight:700;color:#222;}
+.regression-attribution-axis span:last-child{text-align:right;}
+.regression-attribution-list{display:flex;flex-direction:column;gap:2px;}
+.regression-attribution-row{display:grid;grid-template-columns:92px 1fr 1px 1fr 54px;align-items:center;min-height:15px;font-size:8.5px;}
+.regression-attribution-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#111;padding-right:4px;}
+.regression-attribution-negative,.regression-attribution-positive{height:10px;display:flex;align-items:center;}
+.regression-attribution-negative{justify-content:flex-end;padding-right:2px;}
+.regression-attribution-positive{justify-content:flex-start;padding-left:2px;}
+.regression-attribution-zero{width:1px;height:12px;background:#6c7276;}
+.regression-attribution-bar{height:8px;display:block;min-width:2px;}
+.regression-attribution-bar.positive{background:#2e8b57;}
+.regression-attribution-bar.negative{background:#c62828;}
+.regression-attribution-value{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;}
+.regression-attribution-value.positive{color:#2e8b57;}
+.regression-attribution-value.negative{color:#c62828;}
+.regression-attribution-baseline{margin-top:3px;padding-top:3px;border-top:1px solid #dfe9e3;}
+.regression-attribution-total{display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #bfcfc5;font-size:9px;font-weight:800;color:#111;}

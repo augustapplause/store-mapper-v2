@@ -1,4 +1,4 @@
-/* Store Explorer - v1.399
+/* Store Explorer - v1.400
    Financial workbook processing is entirely client-side. Workbook data is never uploaded.
    DA spatial selection is activated only by an explicit Census Query circle or rectangle; province/Canada Census population scopes use precomputed totals; the map viewport governs marker visibility and fallback metric selection:
    Census Query shape -> provincial DA GeoJSON -> browser spatial index -> active shape intersections -> threshold -> selected DA geometries.
@@ -1305,9 +1305,81 @@
     rxCheckSurroundingUpdateUi();
   }
 
+  function regressionEscape(value){
+    return esc(String(value));
+  }
+
+  function regressionFormatAttribution(value){
+    if(!Number.isFinite(value))return '$—';
+    const sign=value<0?'−':value>0?'+':'';
+    return `${sign}$${(Math.abs(value)/1000000).toFixed(2)}M`;
+  }
+
+  function regressionAttributionInputs(result){
+    const players=[];
+    for(const [key,spec] of Object.entries(FS_REGRESSION_MODEL.numeric)){
+      const value=Number(result.inputs?.[key]);
+      players.push({key,label:key.replace(/ \(Sq\. Ft\.\)/,'').replace('Competitor Chain 1 km','Chain Competition 1 km').replace('Amenity Retail 1 km','Retail Amenities 1 km').replace('Amenity Health 1 km','Health / Services 1 km'), value, reference:Number(spec.mean), delta:Number(spec.coef)*((value-Number(spec.mean))/Number(spec.sd))});
+    }
+    const beauty=String(result.beauty||'').trim().toUpperCase();
+    players.push({key:'beauty',label:'Beauty Boutique',value:beauty,reference:'',delta:Number(FS_REGRESSION_MODEL.beauty[beauty]||0)});
+    players.push({key:'regionalMajorMall',label:'Regional Major Mall',value:!!result.regionalMajorMall,reference:false,delta:result.regionalMajorMall?Number(FS_REGRESSION_MODEL.categorical['REGIONAL MAJOR MALL']||0):0});
+    return players;
+  }
+
+  function regressionShapleyAttributions(result){
+    const players=regressionAttributionInputs(result);
+    const n=players.length;
+    const totalMasks=1<<n;
+    const values=new Array(totalMasks);
+    const baseline=Number(FS_REGRESSION_MODEL.intercept);
+    const sumAll=players.reduce((a,p)=>a+Number(p.delta||0),0);
+    for(let mask=0;mask<totalMasks;mask++){
+      let logValue=baseline;
+      for(let i=0;i<n;i++) if(mask&(1<<i)) logValue+=Number(players[i].delta||0);
+      values[mask]=Math.exp(logValue);
+    }
+    const factorial=Array.from({length:n+1},(_,i)=>{let f=1;for(let j=2;j<=i;j++)f*=j;return f;});
+    const denom=factorial[n];
+    const attributions=players.map((player,i)=>{
+      let contribution=0;
+      const bit=1<<i;
+      for(let mask=0;mask<totalMasks;mask++){
+        if(mask&bit)continue;
+        let k=0,m=mask;
+        while(m){k+=m&1;m>>=1;}
+        const weight=(factorial[k]*factorial[n-k-1])/denom;
+        contribution += weight*(values[mask|bit]-values[mask]);
+      }
+      return {...player, dollars:contribution};
+    });
+    const prediction=Number(result.estimate);
+    const baselineDollar=Math.exp(baseline);
+    const roundedDrivers=attributions.map(p=>({...p,displayDollars:Math.round(p.dollars/10000)*10000}));
+    const targetDisplay=Math.round(prediction/10000)*10000;
+    const roundedBaseline=targetDisplay-roundedDrivers.reduce((a,p)=>a+p.displayDollars,0);
+    return {prediction,baselineDollars:baselineDollar,drivers:roundedDrivers,displayBaseline:roundedBaseline,totalDisplay:targetDisplay};
+  }
+
+  function regressionAttributionMarkup(result){
+    const a=regressionShapleyAttributions(result);
+    const sorted=[...a.drivers].sort((x,y)=>Math.abs(y.displayDollars)-Math.abs(x.displayDollars));
+    const max=Math.max(...sorted.map(x=>Math.abs(x.displayDollars)),Math.abs(a.displayBaseline),1);
+    const rows=sorted.map(d=>{
+      const positive=d.displayDollars>=0;
+      const width=Math.max(1,Math.min(100,Math.abs(d.displayDollars)/max*100));
+      return `<div class=\"regression-attribution-row\" role=\"row\"><div class=\"regression-attribution-label\">${regressionEscape(d.label)}</div><div class=\"regression-attribution-negative\">${!positive?`<span class=\"regression-attribution-bar negative\" style=\"width:${width.toFixed(2)}%\"></span>`:''}</div><div class=\"regression-attribution-zero\" aria-hidden=\"true\"></div><div class=\"regression-attribution-positive\">${positive?`<span class=\"regression-attribution-bar positive\" style=\"width:${width.toFixed(2)}%\"></span>`:''}</div><div class=\"regression-attribution-value ${positive?'positive':'negative'}\">${regressionFormatAttribution(d.displayDollars)}</div></div>`;
+    }).join('');
+    const baseLabel='Baseline / intercept';
+    const basePositive=a.displayBaseline>=0;
+    const baseWidth=Math.max(1,Math.min(100,Math.abs(a.displayBaseline)/max*100));
+    const baseRow=`<div class=\"regression-attribution-row regression-attribution-baseline\" role=\"row"><div class=\"regression-attribution-label\">${baseLabel}</div><div class=\"regression-attribution-negative\"></div><div class=\"regression-attribution-zero\" aria-hidden=\"true\"></div><div class=\"regression-attribution-positive\"><span class=\"regression-attribution-bar positive\" style=\"width:${baseWidth.toFixed(2)}%\"></span></div><div class=\"regression-attribution-value positive\">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
+    return `<div class=\"regression-attribution-card\"><div class=\"regression-attribution-head\"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type=\"button\" class=\"regression-attribution-edit\" aria-label=\"Edit regression inputs\">Edit</button></div><div class=\"regression-attribution-prediction\"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class=\"regression-attribution-axis\"><span>Negative</span><span>0</span><span>Positive</span></div><div class=\"regression-attribution-list\" role=\"table\" aria-label=\"Regression driver effects\">${rows}${baseRow}</div><div class=\"regression-attribution-total\"><span>All contributions</span><strong>${regressionFormatAttribution(a.totalDisplay).replace(/^\+/,'')}</strong></div></div>`;
+  }
+
   function clearRegressionFrontSalesResult(){
     const node=el('regressionFrontSalesResult');
-    if(node){const value=el('regressionFrontSalesValue'); if(value)value.textContent='$—';}
+    if(node){node.classList.remove('is-attribution');node.innerHTML='<strong id=\"regressionFrontSalesValue\">$—</strong><span class=\"estimated-potential-regression-label\">regression front sales</span>';node.setAttribute('aria-label','Regression front sales');}
     state.regressionFrontSales.lastEstimate=null;
     state.regressionFrontSales.lastInputs=null;
   }
@@ -5273,7 +5345,7 @@
 
   function regressionSetOutput(result){
     const node=el('regressionFrontSalesResult');
-    if(node){const value=el('regressionFrontSalesValue'); if(value)value.textContent=regressionFormatMillions(result.estimate);}
+    if(node){node.classList.add('is-attribution');node.innerHTML=regressionAttributionMarkup(result);node.setAttribute('aria-label',`Regression front sales attribution, predicted ${regressionFormatMillions(result.estimate)}`);}
     state.regressionFrontSales.lastEstimate=result.estimate;
     state.regressionFrontSales.lastInputs=result;
   }
@@ -6151,7 +6223,7 @@
       document.querySelectorAll('#helpConfigList textarea[data-help-key]').forEach(input=>{preset[HELP_STORAGE_KEY][input.dataset.helpKey]=input.value.trim();});
       const blob=new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'});
       const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.399.json';
+      const link=document.createElement('a');link.href=url;link.download='Store_Explorer_default_settings_v1.400.json';
       document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(err){console.error('Settings export failed:',err);alert('Could not export settings. Browser storage may be unavailable or a saved configuration may be invalid.');}
   }
