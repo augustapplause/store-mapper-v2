@@ -1266,7 +1266,7 @@
       const q=result.quadrants[cfg.key];
       const pathId=`rx-corner-path-${cfg.key.toLowerCase()}`;
       const cornerPlaceholder=`<svg class="rx-corner-label" viewBox="0 0 92 104" aria-hidden="true">
-        <defs><path id="${pathId}" d="M 5 7 H 82 V 95" pathLength="1"></path></defs>
+        <defs><path id="${pathId}" d="M 5 12 H 82 V 95"></path></defs>
         <text><textPath href="#${pathId}" startOffset="0%">65+ population: ${fmtInt(q.population65Plus)}</textPath></text>
       </svg>`;
       const html=`<div class="rx-quadrant-card" style="transform:rotate(${cfg.rotation}deg)">
