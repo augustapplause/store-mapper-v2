@@ -137,7 +137,7 @@
     selectedGroupKey: null,
     selectedStoreRow: null,
     csdGeo: null,
-    daCache: new Map(), currentDaProvince: null, daLayer: null, daSelectionResult: null, showDaOverlay: true,
+    daCache: new Map(), currentDaProvince: null, daLayer: null, daSelectionResult: null, showDaOverlay: true, selectedDAId: null, selectedDAHighlightLayer: null,
     csdLookupGeo: null, csdLookupLoading: false, csdLookupPromise: null, csdLookupIndex: new Map(), csdLookupCellSize: 0.5, csdProvinceBBoxes: new Map(), lastHeaderCsdKey: null, headerLookupReady: false, headerLookupPointKey: null,
     markerCluster: null, markers: [], secondaryLocationLayer: null, secondaryCanvasLayer: null, secondaryLocations: [], secondaryHeaders: [], secondaryLatColumn: null, secondaryLonColumn: null, secondaryCompetitorColumn: null, secondaryFileName: null, secondaryPopupConfig: null, secondaryHoverColumn: null, secondarySpatialIndex: null, secondarySpatialItems: [], secondaryVisible: false, secondaryHoverRow: null, secondaryEdits: {}, secondaryHitRadiusPx: 10, secondaryPopupItem: null, secondaryPopupLayer: null, secondaryPopupSvg: null, secondaryPopupCard: null, secondaryPopupResizeObserver: null, amenityAssetState: {status:'idle', promise:null, buffer:null, meta:null, gridIndex:null}, amenityNamesAssetState: {status:'idle', promise:null, buffer:null, meta:null}, amenityPopupCache: new Map(), spiderfyGroup: null, spiderfyOriginalPositions: new Map(), navigationResultLayer:null, navigationResultAnimation:null, navigationResultLatLng:null, navigationResultKind:null, navigationResultStoreRow:null, navigationResultStoreColor:null, navigationResultStoreRippleTimer:null,
     municipalityLabelLayer:null, municipalityLabelIndex:new Map(), municipalityLabels:[], municipalityLabelCellSize:1,
@@ -171,6 +171,9 @@
   const daSelectionPane = map.createPane('daSelectionPane');
   daSelectionPane.style.zIndex = '450';
   daSelectionPane.style.pointerEvents = 'none';
+  const selectedDaHighlightPane = map.createPane('selectedDaHighlightPane');
+  selectedDaHighlightPane.style.zIndex = '470';
+  selectedDaHighlightPane.style.pointerEvents = 'none';
   const municipalityLabelPane = map.createPane('municipalityLabelPane');
   municipalityLabelPane.style.zIndex = '420';
   municipalityLabelPane.style.pointerEvents = 'none';
@@ -743,7 +746,7 @@
     fitMapProgrammatically(CONFIG.canadaBounds,{padding:[8,8]});setDaTestStatus('Census Query is dormant until a circle or rectangle is drawn.');updateSelection();
   }
 
-  function clearDaOverlay(){if(state.daLayer){map.removeLayer(state.daLayer);state.daLayer=null;}state.currentDaProvince=null;}
+  function clearDaOverlay(){if(state.daLayer){map.removeLayer(state.daLayer);state.daLayer=null;} if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;} state.selectedDAId=null; state.currentDaProvince=null;}
   function clamp(v,a,b){return Math.min(Math.max(v,a),b);}
   function setMapLoading(on){el('mapLoading').classList.toggle('hidden',!on);}
 
@@ -5529,6 +5532,34 @@
     if(btn)btn.disabled=!(state.daSelectionResult?.selected?.length);
   }
 
+  function clearSelectedDaHighlight(){
+    if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;}
+    state.selectedDAId=null;
+    const list=el('censusDaList');
+    list?.querySelectorAll('.census-da-row.is-selected').forEach(node=>node.classList.remove('is-selected'));
+  }
+
+  function highlightSelectedDa(daId){
+    const id=String(daId||'').trim();
+    if(!id)return;
+    const selected=state.daSelectionResult?.selected || [];
+    const match=selected.find(item=>String(DA_ENGINE.getId(item.feature)||'').trim()===id);
+    if(!match)return;
+    if(state.selectedDAId===id){
+      clearSelectedDaHighlight();
+      return;
+    }
+    if(state.selectedDAHighlightLayer)map.removeLayer(state.selectedDAHighlightLayer);
+    state.selectedDAId=id;
+    state.selectedDAHighlightLayer=L.geoJSON(match.feature,{
+      pane:'selectedDaHighlightPane',
+      interactive:false,
+      style:{color:'#ff9d2e',weight:4,opacity:1,fill:false}
+    }).addTo(map);
+    const list=el('censusDaList');
+    list?.querySelectorAll('.census-da-row').forEach(node=>node.classList.toggle('is-selected',node.dataset.daId===id));
+  }
+
   // Renderer is a consumer only: geographic membership is decided exclusively by DA_ENGINE.select().
   // No renderer-side province/R-tree query is permitted here.
   function renderDaSelection(result) {
@@ -5569,7 +5600,7 @@
       } else {
         list.innerHTML = detail.map(item => {
           const a = censusAttributes(item.feature);
-          return `<div class="census-da-row"><span>${esc(DA_ENGINE.getId(item.feature) || '—')}</span><span>${fmtInt(a.totalPopulation)}</span><span>${fmtInt(a.population65Plus)}</span><span>${fmtInt(a.population40Plus)}</span><span>${item.overlapPct.toFixed(1)}%</span></div>`;
+          const daId=DA_ENGINE.getId(item.feature) || ''; return `<div class="census-da-row" data-da-id="${esc(daId)}" role="button" tabindex="0" aria-pressed="${state.selectedDAId===String(daId)}"><span>${esc(daId || '—')}</span><span>${fmtInt(a.totalPopulation)}</span><span>${fmtInt(a.population65Plus)}</span><span>${fmtInt(a.population40Plus)}</span><span>${item.overlapPct.toFixed(1)}%</span></div>`;
         }).join('');
       }
     }
@@ -7365,6 +7396,8 @@
   el('censusDelay')?.addEventListener('change',()=>{ state.daDelayMs=getDaDelayMs(); });
   el('censusDelay')?.addEventListener('input',()=>{ state.daDelayMs=getDaDelayMs(); });
   el('censusThreshold').addEventListener('input',()=>{ state.filterCensusCache=new WeakMap(); state.popupQuartileDistributionCache.clear(); state.popupCensusCache.clear(); clearTimeout(state.daThresholdTimer); state.daThresholdTimer=setTimeout(()=>scheduleCensusQuery(0,'threshold change'),250); });
+  el('censusDaList')?.addEventListener('click',event=>{ const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
+  el('censusDaList')?.addEventListener('keydown',event=>{ if(event.key!=='Enter'&&event.key!==' ')return; const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
   el('showSelectedDAs')?.addEventListener('change',(event)=>{
     state.showDaOverlay = !!event.target.checked;
     clearDaOverlay();
