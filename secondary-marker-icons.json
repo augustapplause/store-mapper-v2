@@ -8,20 +8,5 @@
   {"key":"sobeys","label":"Sobeys","asset":"sobeys.png","defaultSize":17},
   {"key":"pharmacie jean coutu","label":"Pharmacie Jean Coutu","asset":"pharmacie jean coutu.png","defaultSize":17},
   {"key":"wal-mart","label":"Wal-Mart","asset":"wal-mart.png","defaultSize":17},
-  {"key":"uniprix","label":"Uniprix","asset":"uniprix.png","defaultSize":19},
-  {"key":"uniprix sante","label":"Uniprix Sante","asset":"uniprix.png","defaultSize":19},
-  {"key":"uniprix clinique","label":"Uniprix Clinique","asset":"uniprix.png","defaultSize":19},
-  {"key":"no frills","label":"No Frills","asset":"frills.png","defaultSize":23},
-  {"key":"rcs","label":"RCSS","asset":"rcss.png","defaultSize":17},
-  {"key":"rcls","label":"RCLS","asset":"rcss.png","defaultSize":17},
-  {"key":"rcwc","label":"RCWC","asset":"rcss.png","defaultSize":17},
-  {"key":"atlantic superstore","label":"Atlantic Superstore","asset":"rcss.png","defaultSize":17},
-  {"key":"loblaws","label":"Loblaws","asset":"loblaw.png","defaultSize":16},
-  {"key":"yig","label":"YIG","asset":"loblaw.png","defaultSize":16},
-  {"key":"zehrs","label":"Zehrs","asset":"loblaw.png","defaultSize":16},
-  {"key":"maxi","label":"Maxi","asset":"loblaw.png","defaultSize":16},
-  {"key":"provigo","label":"Provigo","asset":"loblaw.png","defaultSize":16},
-  {"key":"provigo marche","label":"Provigo Marche","asset":"loblaw.png","defaultSize":16},
-  {"key":"t&t supermarket","label":"T&T","asset":"t&t supermarket.png","defaultSize":21},
-  {"key":"save-on-foods","label":"Save-On-Foods","asset":"save-on-foods.png","defaultSize":17}
+  {"key":"sav-on foods","label":"Sav-On Foods","asset":"sav-on foods.png","defaultSize":17}
 ]
