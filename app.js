@@ -5532,6 +5532,15 @@
     if(btn)btn.disabled=!(state.daSelectionResult?.selected?.length);
   }
 
+  function syncCensusDaHeaderScroll(){
+    const header=el('censusDaHeader');
+    const inner=header?.querySelector('.census-da-header-inner');
+    const list=el('censusDaList');
+    if(!header||!inner||!list)return;
+    inner.style.width=`${Math.max(list.scrollWidth,list.clientWidth)}px`;
+    inner.style.transform=`translateX(${-list.scrollLeft}px)`;
+  }
+
   function clearSelectedDaHighlight(){
     if(state.selectedDAHighlightLayer){map.removeLayer(state.selectedDAHighlightLayer);state.selectedDAHighlightLayer=null;}
     state.selectedDAId=null;
@@ -5604,6 +5613,7 @@
         }).join('');
       }
     }
+    syncCensusDaHeaderScroll();
     if(DA_PERF_ENABLED){DA_PERF.d.renderMs+=performance.now()-renderT0;DA_PERF.show();}
   }
 
@@ -7396,6 +7406,8 @@
   el('censusDelay')?.addEventListener('change',()=>{ state.daDelayMs=getDaDelayMs(); });
   el('censusDelay')?.addEventListener('input',()=>{ state.daDelayMs=getDaDelayMs(); });
   el('censusThreshold').addEventListener('input',()=>{ state.filterCensusCache=new WeakMap(); state.popupQuartileDistributionCache.clear(); state.popupCensusCache.clear(); clearTimeout(state.daThresholdTimer); state.daThresholdTimer=setTimeout(()=>scheduleCensusQuery(0,'threshold change'),250); });
+  el('censusDaList')?.addEventListener('scroll',()=>syncCensusDaHeaderScroll());
+  window.addEventListener('resize',()=>syncCensusDaHeaderScroll());
   el('censusDaList')?.addEventListener('click',event=>{ const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
   el('censusDaList')?.addEventListener('keydown',event=>{ if(event.key!=='Enter'&&event.key!==' ')return; const row=event.target.closest('.census-da-row[data-da-id]'); if(!row)return; event.preventDefault(); highlightSelectedDa(row.dataset.daId); });
   el('showSelectedDAs')?.addEventListener('change',(event)=>{

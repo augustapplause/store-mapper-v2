@@ -621,7 +621,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 
 .census-shape-size-control{margin-left:auto;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.census-shape-size-control span{font-size:11px;color:var(--muted)}.census-shape-size-input{width:68px!important;min-width:68px;max-width:68px;box-sizing:border-box;text-align:right;font-size:14px;font-weight:700;color:var(--text);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;}
 .census-shape-size-input:disabled{background:#f1f4f6;color:var(--muted);opacity:1;}
-.census-da-header{display:grid;grid-template-columns:1fr 75px 48px 58px 58px;gap:8px;padding:4px 0 5px;font-size:9px;color:var(--muted);font-weight:700;border-bottom:1px solid rgba(71,103,125,.18)}.census-da-header span:not(:first-child){text-align:right}.census-da-row{display:grid;grid-template-columns:1fr 75px 48px 58px 58px;gap:8px;padding:4px 0;border-bottom:1px solid rgba(71,103,125,.12);font-variant-numeric:tabular-nums}.census-da-row span:not(:first-child){text-align:right}.census-da-list{max-height:260px;overflow:auto}.census-da-row:last-child{border-bottom:0}.census-da-row{cursor:pointer}.census-da-row:hover{background:rgba(255,157,46,.10)}.census-da-row.is-selected{background:rgba(255,157,46,.18);box-shadow:inset 3px 0 0 #ff9d2e}
+.census-da-header{overflow:hidden;padding:4px 0 5px;font-size:9px;color:var(--muted);font-weight:700;border-bottom:1px solid rgba(71,103,125,.18)}.census-da-header-inner{display:grid;grid-template-columns:1fr 75px 48px 58px 58px;gap:8px;min-width:100%;width:max-content;box-sizing:border-box;will-change:transform}.census-da-header-inner span:not(:first-child){text-align:right}.census-da-row{display:grid;grid-template-columns:1fr 75px 48px 58px 58px;gap:8px;padding:4px 0;border-bottom:1px solid rgba(71,103,125,.12);font-variant-numeric:tabular-nums}.census-da-row span:not(:first-child){text-align:right}.census-da-list{max-height:260px;overflow:auto;scrollbar-gutter:stable}.census-da-row:last-child{border-bottom:0}.census-da-row{cursor:pointer}.census-da-row:hover{background:rgba(255,157,46,.10)}.census-da-row.is-selected{background:rgba(255,157,46,.18);box-shadow:inset 3px 0 0 #ff9d2e}
 
 /* v1.49 Census Catchment - authoritative layout */
 .census-box{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
@@ -1664,7 +1664,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog #popupTickerConfigBtn:hover:not(:disabled){filter:brightness(.98);}
 .popup-config-dialog #popupTickerConfigBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #244b68,0 2px 4px rgba(0,0,0,.14);}
 
-/* v1.408: regression attribution sizing + quadrant corner-text halo rendering. */
+/* v1.410: DA list/header and regression attribution axis alignment. */
 .regression-attribution-card{width:100%;box-sizing:border-box;}
 .regression-attribution-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:5px;}
 .regression-attribution-head strong{display:block;font-size:11px;line-height:13px;font-weight:800;color:#111;}
@@ -1673,9 +1673,12 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-attribution-prediction{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #dfe9e3;border-bottom:1px solid #dfe9e3;padding:4px 0;margin-bottom:4px;}
 .regression-attribution-prediction span{font-size:10px;font-weight:700;color:#111;}
 .regression-attribution-prediction strong{font-size:15px;font-weight:800;color:#111;font-variant-numeric:tabular-nums;}
-.regression-attribution-axis{display:grid;grid-template-columns:1fr auto 1fr;font-size:8px;color:#6b7780;margin:2px 0 2px;}
-.regression-attribution-axis span:nth-child(2){font-weight:700;color:#222;}
-.regression-attribution-axis span:last-child{text-align:right;}
+.regression-attribution-axis{position:relative;display:block;height:16px;font-size:8px;color:#6b7780;margin:2px 0 2px;box-sizing:border-box}
+.regression-attribution-axis span{position:absolute;top:0;line-height:16px;white-space:nowrap}
+.regression-attribution-axis span:nth-child(2){left:175px;text-align:left}
+.regression-attribution-axis span:nth-child(3){left:calc(175px + (100% - 267px)/2);transform:translateX(-50%);font-weight:700;color:#222;text-align:center}
+.regression-attribution-axis span:nth-child(4){right:92px;text-align:right}
+.regression-attribution-axis span:nth-child(5){display:none}
 .regression-attribution-list{display:flex;flex-direction:column;gap:2px;}
 .regression-attribution-row{display:grid;grid-template-columns:92px 1fr 1px 1fr 54px;align-items:center;min-height:15px;font-size:8.5px;}
 .regression-attribution-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#111;padding-right:4px;}
@@ -1692,7 +1695,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-attribution-baseline{margin-top:3px;padding-top:3px;border-top:1px solid #dfe9e3;}
 .regression-attribution-total{display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #bfcfc5;font-size:9px;font-weight:800;color:#111;}
 
-/* v1.408: centre-screen regression attribution result. */
+/* v1.410: centre-screen regression attribution result. */
 .regression-input-dialog.is-attribution{width:min(560px,92vw);max-width:560px;}
 .regression-input-dialog.is-attribution .regression-attribution-card{padding:18px 20px 16px;}
 .regression-input-dialog.is-attribution .regression-attribution-head{margin-bottom:12px;}
@@ -1702,7 +1705,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-input-dialog.is-attribution .regression-attribution-prediction{padding:8px 0 10px;margin-bottom:10px;}
 .regression-input-dialog.is-attribution .regression-attribution-prediction span{font-size:14px;}
 .regression-input-dialog.is-attribution .regression-attribution-prediction strong{font-size:24px;}
-.regression-input-dialog.is-attribution .regression-attribution-axis{font-size:11px;margin:3px 0 4px;}
+.regression-input-dialog.is-attribution .regression-attribution-axis{font-size:11px;height:20px;margin:3px 0 4px}.regression-input-dialog.is-attribution .regression-attribution-axis span{line-height:20px}.regression-input-dialog.is-attribution .regression-attribution-axis span:nth-child(2){left:175px}.regression-input-dialog.is-attribution .regression-attribution-axis span:nth-child(3){left:calc(175px + (100% - 267px)/2)}.regression-input-dialog.is-attribution .regression-attribution-axis span:nth-child(4){right:92px}
 .regression-input-dialog.is-attribution .regression-attribution-list{gap:4px;}
 .regression-input-dialog.is-attribution .regression-attribution-row{grid-template-columns:175px minmax(0,1fr) 2px minmax(0,1fr) 92px;min-height:24px;font-size:13px;}
 .regression-input-dialog.is-attribution .regression-attribution-label{font-size:13px;font-weight:500;}
