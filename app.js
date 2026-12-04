@@ -1026,6 +1026,7 @@
     if(overlay?.dimElement?.parentNode)overlay.dimElement.parentNode.removeChild(overlay.dimElement);
     if(overlay?.layer && map.hasLayer(overlay.layer))map.removeLayer(overlay.layer);
     state.rxCheckSurrounding={overlay:null};
+    rxCheckSurroundingRestoreLegacyCensusPanel();
     rxCheckSurroundingRestorePanel();
     if(updateUi)rxCheckSurroundingUpdateUi();
   }
@@ -1405,11 +1406,11 @@
     const max=Math.max(...sorted.map(x=>Math.abs(x.displayDollars)),Math.abs(a.displayBaseline),1);
     const rows=sorted.map(d=>{
       const positive=d.displayDollars>=0;
-      const width=Math.max(1,Math.min(100,Math.abs(d.displayDollars)/max*100));
+      const width=Math.max(1,Math.min(50,Math.abs(d.displayDollars)/max*50));
       return `<div class="regression-attribution-row" role="row"><div class="regression-attribution-label">${regressionEscape(d.label)}</div><div class="regression-attribution-negative">${!positive?`<span class="regression-attribution-bar negative" style="width:${width.toFixed(2)}%"></span>`:''}</div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive">${positive?`<span class="regression-attribution-bar positive" style="width:${width.toFixed(2)}%"></span>`:''}</div><div class="regression-attribution-value ${positive?'positive':'negative'}">${regressionFormatAttribution(d.displayDollars)}</div></div>`;
     }).join('');
     const baseLabel='Baseline / intercept';
-    const baseWidth=Math.max(1,Math.min(100,Math.abs(a.displayBaseline)/max*100));
+    const baseWidth=Math.max(1,Math.min(50,Math.abs(a.displayBaseline)/max*50));
     const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
     return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-attribution-axis"><span>Negative</span><span>0</span><span>Positive</span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div><div class="regression-attribution-total"><span>All contributions</span><strong>${regressionFormatAttribution(a.totalDisplay).replace(/^\+/,'')}</strong></div></div>`;
   }
@@ -1480,7 +1481,55 @@
     if(status)status.textContent=state.rxSiteAnalysis.enabled?'Ready • use Check Surrounding to analyze the active Census circle.':'Load both Primary Store Data and Secondary Locations to enable analysis.';
   }
 
-  function rxSiteRenderSubjectCircleMetrics(result,radiusKm){
+  function rxCheckSurroundingSnapshotLegacyCensusPanel(){
+    if(state.rxSiteAnalysis.censusPanelSnapshot)return;
+    const ids=['censusPopulation','censusSeniors','censusForty','censusVisibleMinority','censusPopPerStore','censusHouseholdIncome','potentialPop65','potentialPopUnder65','potentialPopTotal','potentialRx65Result','potentialRxUnder65Result','potentialRxTotalResult'];
+    const snapshot={};
+    for(const id of ids){const n=el(id);if(n)snapshot[id]={textContent:n.textContent,innerHTML:n.innerHTML};}
+    const spend=el('potentialFrontSpendResult');
+    if(spend)snapshot.potentialFrontSpendResult={textContent:spend.textContent,innerHTML:spend.innerHTML};
+    state.rxSiteAnalysis.censusPanelSnapshot=snapshot;
+  }
+
+  function rxCheckSurroundingRenderLegacyCensusPanel(aggregate={}){
+    rxCheckSurroundingSnapshotLegacyCensusPanel();
+    const total=Number.isFinite(Number(aggregate.totalPopulation))?Number(aggregate.totalPopulation):null;
+    const seniors=Number.isFinite(Number(aggregate.population65Plus))?Number(aggregate.population65Plus):null;
+    const forty=Number.isFinite(Number(aggregate.population40Plus))?Number(aggregate.population40Plus):null;
+    const visible=Number.isFinite(Number(aggregate.visibleMinorityPopulation))?Number(aggregate.visibleMinorityPopulation):null;
+    const households=Number.isFinite(Number(aggregate.totalHouseholds))?Number(aggregate.totalHouseholds):0;
+    const incomeWeighted=Number.isFinite(Number(aggregate.incomeWeighted))?Number(aggregate.incomeWeighted):0;
+    const setText=(id,value)=>{const n=el(id);if(n)n.textContent=value===null?'—':fmtInt(value);};
+    const setHtml=(id,value)=>{const n=el(id);if(n)n.innerHTML=value;};
+    setText('censusPopulation',total);
+    setHtml('censusSeniors',seniors===null?'—':censusValueWithShare(seniors,total));
+    setHtml('censusForty',forty===null?'—':censusValueWithShare(forty,total));
+    setHtml('censusVisibleMinority',visible===null?'—':censusValueWithShare(visible,total));
+    const storeCount=state.selectedRows.length;
+    setText('censusPopPerStore',censusGeoScopeType() ? null : (storeCount>0&&total!==null?Math.round(total/storeCount):null));
+    setText('censusHouseholdIncome',households>0?Math.round(incomeWeighted/households):null);
+    const rx65=Math.max(0,Number(el('potentialRx65')?.value)||0);
+    const rxUnder65=Math.max(0,Number(el('potentialRxUnder65')?.value)||0);
+    const frontSpend=Math.max(0,Number(el('potentialFrontSpend')?.value)||0);
+    setText('potentialPop65',seniors);
+    const under65=(total!==null&&seniors!==null)?Math.max(0,total-seniors):null;
+    setText('potentialPopUnder65',under65);
+    setText('potentialPopTotal',total);
+    setText('potentialRx65Result',seniors===null?null:seniors*rx65);
+    setText('potentialRxUnder65Result',under65===null?null:under65*rxUnder65);
+    setText('potentialRxTotalResult',(seniors===null||under65===null)?null:(seniors*rx65)+(under65*rxUnder65));
+    const spendNode=el('potentialFrontSpendResult');
+    if(spendNode)spendNode.textContent=total===null?'—':`$${((total*frontSpend)/1000000).toFixed(1)}M`;
+  }
+
+  function rxCheckSurroundingRestoreLegacyCensusPanel(){
+    const snapshot=state.rxSiteAnalysis.censusPanelSnapshot;
+    if(!snapshot)return;
+    for(const [id,value] of Object.entries(snapshot)){const n=el(id);if(!n)continue;n.textContent=value.textContent;n.innerHTML=value.innerHTML;}
+    state.rxSiteAnalysis.censusPanelSnapshot=null;
+  }
+
+  function rxSiteRenderSubjectCircleMetrics(result,radiusKm,subjectCensus65Plus=null){
     const grid=el('rxSiteAnalysisDetailGrid');
     if(!grid||!result)return;
     grid.dataset.defaultHtml=grid.dataset.defaultHtml||grid.innerHTML;
@@ -1507,7 +1556,7 @@
       ${row('Health / Serv',q.health,q.healthDensity)}
       ${row('Community',q.community,q.communityDensity)}
       ${row('Competitor',q.competitor,q.competitorDensity)}
-      <div class="rx-subject-metric-row rx-subject-metric-65plus"><span>65+ Population</span><strong>${state.censusPopulation65Plus==null?'—':fmtInt(state.censusPopulation65Plus)}</strong></div>
+      <div class="rx-subject-metric-row rx-subject-metric-65plus"><span>65+ Population</span><strong>${subjectCensus65Plus==null?'—':fmtInt(subjectCensus65Plus)}</strong></div>
       <div class="rx-subject-metric-row rx-subject-metric-total"><span>TOTAL</span><strong>${fmtInt(q.total)} / ${q.density.toFixed(1)}</strong></div>`;
     const radiusLabel=el('rxSiteAnalysisDetailSubtitle');
     if(radiusLabel)radiusLabel.textContent=`${radiusKm.toFixed(2)} km radius • count / density per km²`;
@@ -1522,6 +1571,15 @@
     if(status)status.textContent='Calculating Subject Circle…';
     try{
       const result=await rxCheckSurroundingAnalyzeRegion(centre,0,radiusKm);
+      const boundary=turf.circle([centre.lng,centre.lat],radiusKm,{units:'kilometers',steps:360});
+      const provinceCodes=candidateProvinceCodesFromGeography(boundary);
+      const threshold=Number(el('censusThreshold')?.value??10);
+      const provinceModes=provinceCodes.map(provinceCode=>({provinceCode,mode:'partial'}));
+      const censusResult=provinceCodes.length
+        ? await selectCensusBoundary(boundary,provinceCodes,threshold,{boundaryType:'circle',targetCircle:{lat:centre.lat,lng:centre.lng,radiusMeters:radiusKm*1000},provinceModes,shouldRender:false})
+        : null;
+      const subjectCensus=censusResult?.aggregate||{};
+      rxCheckSurroundingRenderLegacyCensusPanel(subjectCensus);
       state.rxSiteAnalysis.detailMode='density';
       state.rxSiteAnalysis.detailViewMode='subjectCircle';
       const searchView=el('rxSiteAnalysisSearchView');
@@ -1532,7 +1590,7 @@
       if(detailView)detailView.classList.remove('hidden');
       if(heading)heading.textContent='Subject Circle';
       if(subjectAddress)subjectAddress.textContent='Subject Circle';
-      rxSiteRenderSubjectCircleMetrics(result,radiusKm);
+      rxSiteRenderSubjectCircleMetrics(result,radiusKm,Number.isFinite(Number(subjectCensus.population65Plus))?Number(subjectCensus.population65Plus):null);
       const back=el('rxSiteAnalysisBack');
       if(back)back.textContent='Back';
       if(status)status.textContent='Subject Circle active • actual Census circle radius.';

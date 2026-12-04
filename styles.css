@@ -1522,7 +1522,8 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 
 .rx-quadrant-card-wrap,.rx-surrounding-title-wrap{pointer-events:none!important;background:transparent!important;border:0!important;box-shadow:none!important;}
 .rx-corner-label{position:absolute;top:3px;right:3px;width:92px;height:104px;overflow:visible;pointer-events:none;z-index:4;}
-.rx-corner-label text{font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:.01em;fill:#c62828;stroke:rgba(255,255,255,.92);stroke-width:5px;stroke-linejoin:round;paint-order:stroke fill;-webkit-text-stroke:0 transparent;}
+.rx-corner-label text{font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:.01em;fill:#c62828;stroke:rgba(255,255,255,.92);stroke-width:5px;stroke-linejoin:round;stroke-linecap:round;paint-order:stroke fill;-webkit-text-stroke:0 transparent;letter-spacing:.02em;}
+.rx-quadrant-card .rx-corner-label *{-webkit-text-stroke:0 transparent !important;paint-order:normal !important;}
 .rx-quadrant-card{width:205px;box-sizing:border-box;padding:5px 8px 7px;background:transparent;border:1px solid #356a93;box-shadow:0 0 0 3px rgba(255,255,255,.88),0 0 8px rgba(255,255,255,.55);color:#356a93;font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif;font-weight:700;letter-spacing:.01em;}
 .rx-quadrant-card *{-webkit-text-stroke:5px rgba(255,255,255,.88);paint-order:stroke fill;font-weight:700;}
 .rx-quadrant-card-title{font-size:22px;line-height:1;font-weight:700;letter-spacing:.16em;margin-bottom:4px;}
@@ -1661,7 +1662,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog #popupTickerConfigBtn:hover:not(:disabled){filter:brightness(.98);}
 .popup-config-dialog #popupTickerConfigBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #244b68,0 2px 4px rgba(0,0,0,.14);}
 
-/* v1.405: regression driver/effect attribution view + quadrant corner-text placeholders. */
+/* v1.406: regression driver/effect attribution view + quadrant corner-text placeholders. */
 .regression-attribution-card{width:100%;box-sizing:border-box;}
 .regression-attribution-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:5px;}
 .regression-attribution-head strong{display:block;font-size:11px;line-height:13px;font-weight:800;color:#111;}
@@ -1689,7 +1690,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-attribution-baseline{margin-top:3px;padding-top:3px;border-top:1px solid #dfe9e3;}
 .regression-attribution-total{display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #bfcfc5;font-size:9px;font-weight:800;color:#111;}
 
-/* v1.405: centre-screen regression attribution result. */
+/* v1.406: centre-screen regression attribution result. */
 .regression-input-dialog.is-attribution{width:min(760px,92vw);max-width:760px;}
 .regression-input-dialog.is-attribution .regression-attribution-card{padding:18px 20px 16px;}
 .regression-input-dialog.is-attribution .regression-attribution-head{margin-bottom:12px;}
@@ -1704,7 +1705,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-input-dialog.is-attribution .regression-attribution-row{grid-template-columns:175px minmax(0,1fr) 2px minmax(0,1fr) 92px;min-height:24px;font-size:13px;}
 .regression-input-dialog.is-attribution .regression-attribution-label{font-size:13px;font-weight:500;}
 .regression-input-dialog.is-attribution .regression-attribution-negative,.regression-input-dialog.is-attribution .regression-attribution-positive{height:16px;}
-.regression-input-dialog.is-attribution .regression-attribution-bar{height:12px;}
+.regression-input-dialog.is-attribution .regression-attribution-bar{height:12px;max-width:100%;}
 .regression-input-dialog.is-attribution .regression-attribution-zero{width:2px;height:20px;}
 .regression-input-dialog.is-attribution .regression-attribution-value{font-size:13px;}
 .regression-input-dialog.is-attribution .regression-attribution-baseline{margin-top:7px;padding-top:7px;}
