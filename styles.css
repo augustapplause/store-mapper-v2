@@ -1639,7 +1639,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog-actions button{margin:0;}
 @media (max-width:900px){.popup-config-dialog-actions{gap:5px;}.popup-config-dialog-actions button{padding:7px 9px;font-size:11px;}}
 @media (max-width:760px){.popup-config-dialog-header{align-items:flex-start;}.popup-config-dialog-actions{flex-wrap:wrap;justify-content:flex-end;}.popup-config-dialog-title{min-width:0;}}
-/* v1.401: popup cell editor visual refinement. */
+/* v1.402: popup cell editor visual refinement. */
 .popup-config-dialog .popup-global-cell-editor{flex:0 0 auto;margin:0;padding:8px 17px 9px;border:3px solid #7f9db8;background:#edf8f0;border-radius:0;}
 .popup-config-dialog .popup-global-cell-editor .subject-cell-editor-title-row{margin-bottom:5px;}
 .popup-config-dialog .popup-global-cell-editor .popup-edit-cell-message{font-size:14px;font-weight:500;line-height:1.2;color:#e53935;}
@@ -1659,7 +1659,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .popup-config-dialog #popupTickerConfigBtn:hover:not(:disabled){filter:brightness(.98);}
 .popup-config-dialog #popupTickerConfigBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 #244b68,0 2px 4px rgba(0,0,0,.14);}
 
-/* v1.401: regression driver/effect attribution view. */
+/* v1.402: regression driver/effect attribution view. */
 .regression-attribution-card{width:100%;box-sizing:border-box;}
 .regression-attribution-head{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:5px;}
 .regression-attribution-head strong{display:block;font-size:11px;line-height:13px;font-weight:800;color:#111;}
@@ -1686,3 +1686,25 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-attribution-value.negative{color:#c62828;}
 .regression-attribution-baseline{margin-top:3px;padding-top:3px;border-top:1px solid #dfe9e3;}
 .regression-attribution-total{display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #bfcfc5;font-size:9px;font-weight:800;color:#111;}
+
+/* v1.402: centre-screen regression attribution result. */
+.regression-input-dialog.is-attribution{width:min(760px,92vw);max-width:760px;}
+.regression-input-dialog.is-attribution .regression-attribution-card{padding:18px 20px 16px;}
+.regression-input-dialog.is-attribution .regression-attribution-head{margin-bottom:12px;}
+.regression-input-dialog.is-attribution .regression-attribution-head strong{font-size:18px;line-height:22px;}
+.regression-input-dialog.is-attribution .regression-attribution-head span{font-size:12px;line-height:16px;margin-top:2px;}
+.regression-input-dialog.is-attribution .regression-popup-close{width:30px;height:30px;font-size:26px;line-height:26px;}
+.regression-input-dialog.is-attribution .regression-attribution-prediction{padding:8px 0 10px;margin-bottom:10px;}
+.regression-input-dialog.is-attribution .regression-attribution-prediction span{font-size:14px;}
+.regression-input-dialog.is-attribution .regression-attribution-prediction strong{font-size:24px;}
+.regression-input-dialog.is-attribution .regression-attribution-axis{font-size:11px;margin:3px 0 4px;}
+.regression-input-dialog.is-attribution .regression-attribution-list{gap:4px;}
+.regression-input-dialog.is-attribution .regression-attribution-row{grid-template-columns:175px minmax(0,1fr) 2px minmax(0,1fr) 92px;min-height:24px;font-size:13px;}
+.regression-input-dialog.is-attribution .regression-attribution-label{font-size:13px;font-weight:500;}
+.regression-input-dialog.is-attribution .regression-attribution-negative,.regression-input-dialog.is-attribution .regression-attribution-positive{height:16px;}
+.regression-input-dialog.is-attribution .regression-attribution-bar{height:12px;}
+.regression-input-dialog.is-attribution .regression-attribution-zero{width:2px;height:20px;}
+.regression-input-dialog.is-attribution .regression-attribution-value{font-size:13px;}
+.regression-input-dialog.is-attribution .regression-attribution-baseline{margin-top:7px;padding-top:7px;}
+.regression-input-dialog.is-attribution .regression-attribution-total{margin-top:9px;padding-top:8px;font-size:14px;}
+.regression-input-dialog.is-attribution .regression-attribution-total strong{font-size:16px;}

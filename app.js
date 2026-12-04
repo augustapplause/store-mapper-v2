@@ -1368,13 +1368,12 @@
     const rows=sorted.map(d=>{
       const positive=d.displayDollars>=0;
       const width=Math.max(1,Math.min(100,Math.abs(d.displayDollars)/max*100));
-      return `<div class=\"regression-attribution-row\" role=\"row\"><div class=\"regression-attribution-label\">${regressionEscape(d.label)}</div><div class=\"regression-attribution-negative\">${!positive?`<span class=\"regression-attribution-bar negative\" style=\"width:${width.toFixed(2)}%\"></span>`:''}</div><div class=\"regression-attribution-zero\" aria-hidden=\"true\"></div><div class=\"regression-attribution-positive\">${positive?`<span class=\"regression-attribution-bar positive\" style=\"width:${width.toFixed(2)}%\"></span>`:''}</div><div class=\"regression-attribution-value ${positive?'positive':'negative'}\">${regressionFormatAttribution(d.displayDollars)}</div></div>`;
+      return `<div class="regression-attribution-row" role="row"><div class="regression-attribution-label">${regressionEscape(d.label)}</div><div class="regression-attribution-negative">${!positive?`<span class="regression-attribution-bar negative" style="width:${width.toFixed(2)}%"></span>`:''}</div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive">${positive?`<span class="regression-attribution-bar positive" style="width:${width.toFixed(2)}%"></span>`:''}</div><div class="regression-attribution-value ${positive?'positive':'negative'}">${regressionFormatAttribution(d.displayDollars)}</div></div>`;
     }).join('');
     const baseLabel='Baseline / intercept';
-    const basePositive=a.displayBaseline>=0;
     const baseWidth=Math.max(1,Math.min(100,Math.abs(a.displayBaseline)/max*100));
-    const baseRow=`<div class=\"regression-attribution-row regression-attribution-baseline\" role=\"row"><div class=\"regression-attribution-label\">${baseLabel}</div><div class=\"regression-attribution-negative\"></div><div class=\"regression-attribution-zero\" aria-hidden=\"true\"></div><div class=\"regression-attribution-positive\"><span class=\"regression-attribution-bar positive\" style=\"width:${baseWidth.toFixed(2)}%\"></span></div><div class=\"regression-attribution-value positive\">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
-    return `<div class=\"regression-attribution-card\"><div class=\"regression-attribution-head\"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type=\"button\" class=\"regression-attribution-edit\" aria-label=\"Edit regression inputs\">Edit</button></div><div class=\"regression-attribution-prediction\"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class=\"regression-attribution-axis\"><span>Negative</span><span>0</span><span>Positive</span></div><div class=\"regression-attribution-list\" role=\"table\" aria-label=\"Regression driver effects\">${rows}${baseRow}</div><div class=\"regression-attribution-total\"><span>All contributions</span><strong>${regressionFormatAttribution(a.totalDisplay).replace(/^\+/,'')}</strong></div></div>`;
+    const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
+    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-attribution-axis"><span>Negative</span><span>0</span><span>Positive</span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div><div class="regression-attribution-total"><span>All contributions</span><strong>${regressionFormatAttribution(a.totalDisplay).replace(/^\+/,'')}</strong></div></div>`;
   }
 
   function clearRegressionFrontSalesResult(){
@@ -5345,7 +5344,17 @@
 
   function regressionSetOutput(result){
     const node=el('regressionFrontSalesResult');
-    if(node){node.classList.add('is-attribution');node.innerHTML=regressionAttributionMarkup(result);node.setAttribute('aria-label',`Regression front sales attribution, predicted ${regressionFormatMillions(result.estimate)}`);}
+    if(node){
+      node.classList.remove('is-attribution');
+      node.innerHTML=`<strong id="regressionFrontSalesValue">${regressionFormatMillions(result.estimate)}</strong><span class="estimated-potential-regression-label">regression front sales</span>`;
+      node.setAttribute('aria-label',`Regression front sales, predicted ${regressionFormatMillions(result.estimate)}`);
+    }
+    const dialog=el('regressionInputDialog');
+    if(dialog){
+      dialog.classList.add('is-attribution');
+      dialog.innerHTML=regressionAttributionMarkup(result);
+      dialog.querySelector('.regression-popup-close')?.addEventListener('click',()=>{dialog.close();dialog.classList.remove('is-attribution');},{once:true});
+    }
     state.regressionFrontSales.lastEstimate=result.estimate;
     state.regressionFrontSales.lastInputs=result;
   }
@@ -5353,6 +5362,7 @@
   function openRegressionPopup(){
     const dialog=el('regressionInputDialog');
     if(!dialog)return;
+    dialog.classList.remove('is-attribution');
     dialog.innerHTML=regressionPopupMarkup();
     const close=()=>dialog.close();
     dialog.querySelector('.regression-popup-close')?.addEventListener('click',close);
@@ -5370,7 +5380,7 @@
       try{
         state.rxSiteAnalysis.regressionInputs={beauty,grossArea:gross,weeklyHours:hours,regionalMajorMall};
         const result=await calculateRegressionFrontSales({beauty,grossArea:gross,weeklyHours:hours,regionalMajorMall});
-        regressionSetOutput(result);close();
+        regressionSetOutput(result);
       }catch(err){if(errorNode){errorNode.textContent=String(err?.message||err);errorNode.hidden=false;}}
       finally{button.disabled=false;}
     });
