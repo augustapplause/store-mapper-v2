@@ -1118,6 +1118,34 @@
     return true;
   }
 
+
+  function rxCheckSurroundingQuadrantBoundary(center,innerKm,outerKm,startBearing,endBearing,steps=90){
+    const outer=[];
+    const inner=[];
+    const span=endBearing-startBearing;
+    for(let i=0;i<=steps;i++){
+      const bearing=startBearing+span*(i/steps);
+      const p=rxCheckSurroundingDestination(center,outerKm*1000,bearing);
+      outer.push([p.lng,p.lat]);
+    }
+    for(let i=steps;i>=0;i--){
+      const bearing=startBearing+span*(i/steps);
+      const p=rxCheckSurroundingDestination(center,innerKm*1000,bearing);
+      inner.push([p.lng,p.lat]);
+    }
+    return turf.polygon([[...outer,...inner,outer[0]]]);
+  }
+
+  async function rxCheckSurroundingQuadrantPopulation65Plus(center,innerKm,outerKm,startBearing,endBearing){
+    const boundary=rxCheckSurroundingQuadrantBoundary(center,innerKm,outerKm,startBearing,endBearing,90);
+    const provinceCodes=candidateProvinceCodesFromGeography(boundary);
+    if(!provinceCodes.length)return 0;
+    const threshold=Number(el('censusThreshold')?.value??10);
+    const provinceModes=provinceCodes.map(provinceCode=>({provinceCode,mode:'partial'}));
+    const result=await selectCensusBoundary(boundary,provinceCodes,threshold,{boundaryType:'polygon',provinceModes,shouldRender:false});
+    return Number(result?.aggregate?.population65Plus||0);
+  }
+
   async function rxCheckSurroundingAnalyzeRegion(center,minKm,maxKm){
     const outerKm=Math.max(0,maxKm);
     const innerKm=Math.max(0,minKm);
@@ -1125,10 +1153,10 @@
     const result={
       minKm, outerKm, areaKm2:quadrantAreaKm2,
       quadrants:{
-        NE:{total:0,retail:0,food:0,health:0,community:0,competitor:0},
-        SE:{total:0,retail:0,food:0,health:0,community:0,competitor:0},
-        SW:{total:0,retail:0,food:0,health:0,community:0,competitor:0},
-        NW:{total:0,retail:0,food:0,health:0,community:0,competitor:0}
+        NE:{total:0,retail:0,food:0,health:0,community:0,competitor:0,population65Plus:0},
+        SE:{total:0,retail:0,food:0,health:0,community:0,competitor:0,population65Plus:0},
+        SW:{total:0,retail:0,food:0,health:0,community:0,competitor:0,population65Plus:0},
+        NW:{total:0,retail:0,food:0,health:0,community:0,competitor:0,population65Plus:0}
       }
     };
     const asset=await loadAmenityAsset();
@@ -1160,6 +1188,10 @@
       const quadrant=bearing<90?'NE':bearing<180?'SE':bearing<270?'SW':'NW';
       result.quadrants[quadrant].competitor++;
     }
+    const populationSectors={NE:[0,90],SE:[90,180],SW:[180,270],NW:[270,360]};
+    await Promise.all(Object.entries(populationSectors).map(async ([key,[startBearing,endBearing]])=>{
+      result.quadrants[key].population65Plus=await rxCheckSurroundingQuadrantPopulation65Plus(center,innerKm,outerKm,startBearing,endBearing);
+    }));
     for(const q of Object.values(result.quadrants)){
       q.retailDensity=quadrantAreaKm2>0?q.retail/quadrantAreaKm2:0;
       q.foodDensity=quadrantAreaKm2>0?q.food/quadrantAreaKm2:0;
@@ -1235,7 +1267,7 @@
       const pathId=`rx-corner-path-${cfg.key.toLowerCase()}`;
       const cornerPlaceholder=`<svg class="rx-corner-label" viewBox="0 0 92 104" aria-hidden="true">
         <defs><path id="${pathId}" d="M 5 7 H 82 V 95" pathLength="1"></path></defs>
-        <text><textPath href="#${pathId}" startOffset="0%">CORNER TEXT</textPath></text>
+        <text><textPath href="#${pathId}" startOffset="0%">65+ population: ${fmtInt(q.population65Plus)}</textPath></text>
       </svg>`;
       const html=`<div class="rx-quadrant-card" style="transform:rotate(${cfg.rotation}deg)">
         ${cornerPlaceholder}
@@ -1475,6 +1507,7 @@
       ${row('Health / Serv',q.health,q.healthDensity)}
       ${row('Community',q.community,q.communityDensity)}
       ${row('Competitor',q.competitor,q.competitorDensity)}
+      <div class="rx-subject-metric-row rx-subject-metric-65plus"><span>65+ Population</span><strong>${state.censusPopulation65Plus==null?'—':fmtInt(state.censusPopulation65Plus)}</strong></div>
       <div class="rx-subject-metric-row rx-subject-metric-total"><span>TOTAL</span><strong>${fmtInt(q.total)} / ${q.density.toFixed(1)}</strong></div>`;
     const radiusLabel=el('rxSiteAnalysisDetailSubtitle');
     if(radiusLabel)radiusLabel.textContent=`${radiusKm.toFixed(2)} km radius • count / density per km²`;
