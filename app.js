@@ -193,19 +193,26 @@
     {key:'sav-on foods',label:'Sav-On Foods',asset:'sav-on foods.png'}
   ];
 
-  const SECONDARY_MARKER_ICON_MANIFEST='secondary-marker-icons.json';
+  const SECONDARY_MARKER_ICON_MANIFEST_DATA = [
+    {key:'calgary coop',label:'Calgary Coop',asset:'calgary coop.png',defaultSize:17},
+    {key:'calgary co-op',label:'Calgary Co-op',asset:'calgary co-op.png',defaultSize:17},
+    {key:'freshco',label:'FreshCo',asset:'freshco.png',defaultSize:17},
+    {key:'brunet',label:'Brunet',asset:'brunet.png',defaultSize:17},
+    {key:'metro',label:'Metro',asset:'metro.png',defaultSize:17},
+    {key:'safeway (sobeys)',label:'SAFEWAY (SOBEYS)',asset:'safeway (sobeys).png',defaultSize:17},
+    {key:'sobeys',label:'Sobeys',asset:'sobeys.png',defaultSize:17},
+    {key:'pharmacie jean coutu',label:'Pharmacie Jean Coutu',asset:'pharmacie jean coutu.png',defaultSize:17},
+    {key:'wal-mart',label:'Wal-Mart',asset:'wal-mart.png',defaultSize:17},
+    {key:'sav-on foods',label:'Sav-On Foods',asset:'sav-on foods.png',defaultSize:17}
+  ];
   const secondaryMarkerImageCache = new Map();
 
   async function loadSecondaryMarkerIconManifest(){
     try{
-      const response=await fetch(SECONDARY_MARKER_ICON_MANIFEST,{cache:'no-store'});
-      if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      const payload=await response.json();
-      if(!Array.isArray(payload))throw new Error('Manifest must be an array.');
-      const next=payload
+      const next=SECONDARY_MARKER_ICON_MANIFEST_DATA
         .filter(item=>item&&typeof item.key==='string'&&typeof item.label==='string'&&typeof item.asset==='string')
         .map(item=>({key:item.key.toLowerCase(),label:item.label,asset:item.asset,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)}));
-      if(!next.length)throw new Error('Manifest contains no valid icons.');
+      if(!next.length)throw new Error('Embedded marker manifest contains no valid icons.');
       SECONDARY_MARKER_ICONS=next;
 
       // Preserve a user's prior Safeway size when migrating the old hard-coded key.
@@ -1416,7 +1423,7 @@
     const baseLabel='Baseline / intercept';
     const baseWidth=Math.max(1,Math.min(50,Math.abs(a.displayBaseline)/max*50));
     const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
-    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div><div class="regression-attribution-total"><span>All contributions</span><strong>${regressionFormatAttribution(a.totalDisplay).replace(/^\+/,'')}</strong></div></div>`;
+    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-tail-spectrum" aria-label="Tail position spectrum"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><div class="regression-tail-track"><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" aria-label="Tail position not yet scored"></b></div><span class="regression-tail-label regression-tail-right">Risk of overperforming</span></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
   }
 
   function clearRegressionFrontSalesResult(){
@@ -5594,7 +5601,14 @@
     }
 
     const detailLimit = 500;
-    const detail = result.selected.slice(0, detailLimit);
+    const detail = [...result.selected].sort((a,b)=>{
+      const a65=Number(censusAttributes(a.feature).population65Plus)||0;
+      const b65=Number(censusAttributes(b.feature).population65Plus)||0;
+      if(b65!==a65)return b65-a65;
+      const aId=String(DA_ENGINE.getId(a.feature)||'');
+      const bId=String(DA_ENGINE.getId(b.feature)||'');
+      return aId.localeCompare(bId,undefined,{numeric:true,sensitivity:'base'});
+    }).slice(0, detailLimit);
     const detailNote = result.selected.length > detailLimit ? ` Showing first ${detailLimit.toLocaleString()} DAs.` : '';
     const fullNote = result.fullProvinceCodes.length ? ` Fully contained: ${result.fullProvinceCodes.join(', ')}.` : '';
     const partialNote = result.partialProvinceCodes.length ? ` Partial: ${result.partialProvinceCodes.join(', ')}.` : '';

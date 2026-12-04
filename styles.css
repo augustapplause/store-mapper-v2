@@ -1716,3 +1716,20 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-input-dialog.is-attribution .regression-attribution-baseline{margin-top:7px;padding-top:7px;}
 .regression-input-dialog.is-attribution .regression-attribution-total{margin-top:9px;padding-top:8px;font-size:14px;}
 .regression-input-dialog.is-attribution .regression-attribution-total strong{font-size:16px;}
+
+/* v1.414: tail-risk spectrum presentation scaffold. */
+.regression-tail-spectrum{display:grid;grid-template-columns:auto minmax(180px,1fr) auto;align-items:center;gap:10px;margin:8px 0 10px;}
+.regression-tail-label{font-size:11px;font-weight:700;color:#5d666b;white-space:nowrap;}
+.regression-tail-left{text-align:right;}
+.regression-tail-right{text-align:left;}
+.regression-tail-track{position:relative;height:18px;display:block;}
+.regression-tail-boundary{position:absolute;top:1px;width:2px;height:16px;background:#70777b;display:block;}
+.regression-tail-boundary.left{left:0;}
+.regression-tail-boundary.middle{left:50%;transform:translateX(-50%);}
+.regression-tail-boundary.right{right:0;}
+.regression-tail-marker{position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#70777b;transform:translate(-50%,-50%);display:block;box-shadow:0 0 0 2px #fff;}
+.regression-input-dialog.is-attribution .regression-tail-spectrum{margin:10px 0 12px;}
+.regression-input-dialog.is-attribution .regression-tail-label{font-size:12px;}
+.regression-input-dialog.is-attribution .regression-tail-track{height:22px;}
+.regression-input-dialog.is-attribution .regression-tail-boundary{height:20px;top:1px;}
+.regression-input-dialog.is-attribution .regression-tail-marker{width:12px;height:12px;}
