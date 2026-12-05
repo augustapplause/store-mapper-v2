@@ -184,36 +184,21 @@
 
   const secondaryMarkerImageCache = new Map();
 
-  const SECONDARY_MARKER_ICON_MANIFEST_URL='https://raw.githubusercontent.com/augustapplause/storeexplorer/main/secondary-marker-icons.json';
-  const SECONDARY_MARKER_ICON_CACHE_KEY='store_explorer_secondary_marker_manifest_v1';
   async function loadSecondaryMarkerIconManifest(){
     try{
-      const response=await fetch(SECONDARY_MARKER_ICON_MANIFEST_URL,{cache:'no-store'});
+      const response=await fetch('./secondary-marker-icons.json',{cache:'no-store'});
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
       const manifest=await response.json();
       if(!Array.isArray(manifest))throw new Error('Marker icon manifest must be an array.');
       const next=manifest
         .filter(item=>item&&typeof item.key==='string'&&typeof item.label==='string'&&typeof item.asset==='string')
-        .map(item=>{
-          const assetUrl=new URL(item.asset,SECONDARY_MARKER_ICON_MANIFEST_URL).href;
-          return {key:item.key.toLowerCase(),label:item.label,asset:assetUrl,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)};
-        });
+        .map(item=>({key:item.key.toLowerCase(),label:item.label,asset:item.asset,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)}));
       if(!next.length)throw new Error('Marker icon manifest contains no valid icons.');
       SECONDARY_MARKER_ICONS=next;
       secondaryMarkerImageCache.clear();
-      try{localStorage.setItem(SECONDARY_MARKER_ICON_CACHE_KEY,JSON.stringify(manifest));}catch(_){ }
       return SECONDARY_MARKER_ICONS;
     }catch(err){
-      console.error('Secondary marker icon manifest unavailable from GitHub.',err);
-      try{
-        const cached=JSON.parse(localStorage.getItem(SECONDARY_MARKER_ICON_CACHE_KEY)||'null');
-        if(Array.isArray(cached)){
-          const next=cached
-            .filter(item=>item&&typeof item.key==='string'&&typeof item.label==='string'&&typeof item.asset==='string')
-            .map(item=>({key:item.key.toLowerCase(),label:item.label,asset:new URL(item.asset,SECONDARY_MARKER_ICON_MANIFEST_URL).href,defaultSize:normalizeMarkerSize(item.defaultSize,6,48,17)}));
-          if(next.length){SECONDARY_MARKER_ICONS=next;secondaryMarkerImageCache.clear();return SECONDARY_MARKER_ICONS;}
-        }
-      }catch(_){ }
+      console.error('Secondary marker icon manifest unavailable.',err);
       SECONDARY_MARKER_ICONS=[];
       secondaryMarkerImageCache.clear();
       return SECONDARY_MARKER_ICONS;
@@ -1403,7 +1388,9 @@
     const baseLabel='Baseline / intercept';
     const baseWidth=Math.max(1,Math.min(50,Math.abs(a.displayBaseline)/max*50));
     const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
-    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div><div class="regression-tail-spectrum" aria-label="Tail position spectrum"><div class="regression-tail-track"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><span class="regression-tail-label regression-tail-middle" aria-hidden="true"></span><span class="regression-tail-label regression-tail-right">Risk of overperforming</span><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" aria-label="Tail position not yet scored"></b></div></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
+    const warnings=Array.isArray(result.modelRangeWarnings)?result.modelRangeWarnings:[];
+    const warningMarkup=warnings.length?`<div class="regression-model-warning" role="note"><strong>Model range warning</strong><span>${warnings.map(w=>`${regressionEscape(w.label)} is ${w.direction==='below'?'below':'above'} the range normally observed in the regression training data (${w.direction==='below'?`under ${w.bound.toLocaleString('en-CA')}`:`over ${w.bound.toLocaleString('en-CA')}`}). Prediction may be unreliable.`).join(' ')}</span></div>`:'';
+    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div>${warningMarkup}<div class="regression-tail-spectrum" aria-label="Tail position spectrum"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><div class="regression-tail-track"><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" aria-label="Tail position not yet scored"></b></div><span class="regression-tail-label regression-tail-right">Risk of overperforming</span></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
   }
 
   function clearRegressionFrontSalesResult(){
@@ -5288,6 +5275,12 @@
     }
   };
 
+  // Regression applicability guardrail derived from the mature-store training population.
+  // Population 2 km below ~1,200 is below the model's normal observed range (approximately the 1st percentile).
+  const FS_REGRESSION_GUARDRAILS={
+    'Population 2 km':{min:1200,max:190000,label:'2 km population'}
+  };
+
   function regressionBeautyColumn(){
     return (state.headers||[]).find(h=>norm(h)==='beauty')||null;
   }
@@ -5399,6 +5392,16 @@
       'Community & Recreation 1 km':Number(amenities?.community||0),
       'Population Asymmetry 2 km':Number(asymmetryResult?.asymmetry||0)
     };
+    const modelRangeWarnings=[];
+    for(const [key,guard] of Object.entries(FS_REGRESSION_GUARDRAILS)){
+      const value=Number(inputs[key]);
+      if(!Number.isFinite(value)) continue;
+      if(Number.isFinite(guard.min) && value < guard.min){
+        modelRangeWarnings.push({key,direction:'below',value,bound:guard.min,label:guard.label});
+      }else if(Number.isFinite(guard.max) && value > guard.max){
+        modelRangeWarnings.push({key,direction:'above',value,bound:guard.max,label:guard.label});
+      }
+    }
     let logSales=FS_REGRESSION_MODEL.intercept;
     for(const [key,spec] of Object.entries(FS_REGRESSION_MODEL.numeric)){
       const value=Number(inputs[key]);
@@ -5407,7 +5410,7 @@
     logSales += Number(FS_REGRESSION_MODEL.beauty[String(beauty||'').trim().toUpperCase()]||0);
     if(regionalMajorMall)logSales += Number(FS_REGRESSION_MODEL.categorical['REGIONAL MAJOR MALL']||0);
     const estimate=Math.exp(logSales);
-    return {estimate,inputs,beauty:String(beauty||'').trim(),regionalMajorMall:!!regionalMajorMall,centre:{...centre},provinceCode};
+    return {estimate,inputs,beauty:String(beauty||'').trim(),regionalMajorMall:!!regionalMajorMall,centre:{...centre},provinceCode,modelRangeWarnings};
   }
 
   function regressionPopupMarkup(){

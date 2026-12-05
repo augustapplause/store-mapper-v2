@@ -1717,17 +1717,20 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-input-dialog.is-attribution .regression-attribution-total{margin-top:9px;padding-top:8px;font-size:14px;}
 .regression-input-dialog.is-attribution .regression-attribution-total strong{font-size:16px;}
 
-/* v1.415: tail-risk spectrum three-section rectangle. */
-.regression-tail-spectrum{width:100%;margin:10px 0 12px;}
-.regression-tail-track{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:34px;border:1px solid #9fa8ad;box-sizing:border-box;background:#f8fafb;overflow:hidden;}
+.regression-model-warning{display:flex;gap:8px;align-items:flex-start;margin:8px 0 10px;padding:7px 9px;border:1px solid #d7b56d;background:#fff8e6;color:#3f3b32;font-size:11px;line-height:1.25;}
+.regression-model-warning strong{font-weight:700;color:#8a5a00;white-space:nowrap;}
+/* v1.417: tail-risk spectrum and model-range guardrail. */
+.regression-tail-spectrum{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;align-items:center;column-gap:2px;margin:8px 0 10px;}
+.regression-tail-label{font-size:11px;font-weight:700;color:#5d666b;white-space:normal;line-height:1.05;}
+.regression-tail-left{text-align:right;}
+.regression-tail-right{text-align:left;}
+.regression-tail-track{position:relative;height:24px;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #aeb6ba;box-sizing:border-box;background:#f8fafb;overflow:visible;}
 .regression-tail-track::before,.regression-tail-track::after{content:'';position:absolute;top:0;bottom:0;width:1px;background:#8b9498;z-index:1;}
 .regression-tail-track::before{left:33.3333%;}
 .regression-tail-track::after{left:66.6667%;}
-.regression-tail-label{position:relative;z-index:2;display:flex;align-items:center;padding:0 9px;font-size:12px;font-weight:700;color:#5d666b;white-space:nowrap;box-sizing:border-box;}
-.regression-tail-left{justify-content:flex-start;}
-.regression-tail-middle{justify-content:center;}
-.regression-tail-right{justify-content:flex-end;}
 .regression-tail-boundary{display:none;}
-.regression-tail-marker{position:absolute;left:50%;top:50%;width:13px;height:13px;border-radius:50%;background:#70777b;transform:translate(-50%,-50%);display:block;box-shadow:0 0 0 2px #fff;z-index:4;}
-.regression-input-dialog.is-attribution .regression-tail-track{height:36px;}
-.regression-input-dialog.is-attribution .regression-tail-label{font-size:12px;}
+.regression-tail-marker{position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;background:#70777b;transform:translate(-50%,-50%);display:block;box-shadow:0 0 0 2px #fff;z-index:3;}
+.regression-input-dialog.is-attribution .regression-tail-spectrum{margin:10px 0 12px;}
+.regression-input-dialog.is-attribution .regression-tail-label{font-size:12px;line-height:1.02;}
+.regression-input-dialog.is-attribution .regression-tail-track{height:28px;}
+.regression-input-dialog.is-attribution .regression-tail-marker{width:13px;height:13px;}
