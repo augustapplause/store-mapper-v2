@@ -1719,7 +1719,7 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 
 .regression-model-warning{display:flex;gap:8px;align-items:flex-start;margin:8px 0 10px;padding:7px 9px;border:1px solid #d7b56d;background:#fff8e6;color:#3f3b32;font-size:11px;line-height:1.25;}
 .regression-model-warning strong{font-weight:700;color:#8a5a00;white-space:nowrap;}
-/* v1.417: tail-risk spectrum and model-range guardrail. */
+/* v1.418: tail-risk spectrum and model-range guardrail. */
 .regression-tail-spectrum{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;align-items:center;column-gap:2px;margin:8px 0 10px;}
 .regression-tail-label{font-size:11px;font-weight:700;color:#5d666b;white-space:normal;line-height:1.05;}
 .regression-tail-left{text-align:right;}
@@ -1734,3 +1734,4 @@ body.left-panel-collapsed .left-panel-toggle{left:0;}
 .regression-input-dialog.is-attribution .regression-tail-label{font-size:12px;line-height:1.02;}
 .regression-input-dialog.is-attribution .regression-tail-track{height:28px;}
 .regression-input-dialog.is-attribution .regression-tail-marker{width:13px;height:13px;}
+.regression-input-dialog.is-attribution .regression-tail-marker{transition:left .18s ease;}
