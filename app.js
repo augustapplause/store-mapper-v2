@@ -1380,18 +1380,41 @@
     if(x>=0){const e=Math.exp(-x);return 1/(1+e);}
     const e=Math.exp(x);return e/(1+e);
   }
-  function regressionTailFeatureVector(result){
+  const FS_TAIL_DRIVER_LABELS={
+    gross_area:'Gross Area',
+    hours:'Weekly Operating Hours',
+    amenities:'Amenities 1 km',
+    population:'Population 2 km',
+    chain:'Chain Competition 1 km',
+    retail:'Retail Amenities 1 km',
+    health:'Health / Services 1 km',
+    grocery:'Competitor Grocery 1 km',
+    community:'Community & Recreation 1 km',
+    population_asymmetry_2km45:'Population Asymmetry 2 km',
+    beauty:'Cosmetics'
+  };
+  const FS_TAIL_BEAUTY_KEYS=['BEAUTY BOUTIQUE','COSM CLOSED SELL','COSM OPEN SELL','NO COSMETIC BULLPEN','PEG WALL ONLY'];
+
+  function regressionTailFeatureVector(result,{neutralize=null}={}){
     const values=[];
     for(const key of FS_TAIL_MODEL.numeric){
-      const raw=Number(result.inputs?.[key] ?? 0);
       const mean=Number(FS_TAIL_MODEL.means[key]||0);
       const sd=Math.max(Number(FS_TAIL_MODEL.sd[key]||1),1e-9);
+      const raw=neutralize===key ? mean : Number(result.inputs?.[key] ?? 0);
       values.push((raw-mean)/sd);
     }
     const beauty=String(result.beauty||'').trim().toUpperCase();
-    const beautyKeys=['BEAUTY BOUTIQUE','COSM CLOSED SELL','COSM OPEN SELL','NO COSMETIC BULLPEN','PEG WALL ONLY'];
-    for(const key of beautyKeys) values.push(beauty===key?1:0);
+    for(const key of FS_TAIL_BEAUTY_KEYS) values.push(neutralize==='beauty'?0:(beauty===key?1:0));
     return values;
+  }
+
+  function regressionTailProbabilities(result,{neutralize=null}={}){
+    const features=regressionTailFeatureVector(result,{neutralize});
+    const downside=FS_TAIL_MODEL.rf_trees.reduce((sum,tree)=>sum+regressionTailTreePredict(tree,features),0)/Math.max(FS_TAIL_MODEL.rf_trees.length,1);
+    let logit=Number(FS_TAIL_MODEL.log_intercept||0);
+    const coefs=FS_TAIL_MODEL.log_coefs||[];
+    for(let i=0;i<coefs.length;i++) logit += Number(coefs[i]||0)*Number(features[i]||0);
+    return {downsideProbability:downside,upsideProbability:regressionSigmoid(logit)};
   }
   function regressionTailTreePredict(node,features){
     let n=node;
@@ -1399,17 +1422,40 @@
     return Number(n?.v||0);
   }
   function regressionTailScore(result){
-    const features=regressionTailFeatureVector(result);
-    const downside=FS_TAIL_MODEL.rf_trees.reduce((sum,tree)=>sum+regressionTailTreePredict(tree,features),0)/Math.max(FS_TAIL_MODEL.rf_trees.length,1);
-    let logit=Number(FS_TAIL_MODEL.log_intercept||0);
-    const coefs=FS_TAIL_MODEL.log_coefs||[];
-    for(let i=0;i<coefs.length;i++) logit += Number(coefs[i]||0)*Number(features[i]||0);
-    const upside=regressionSigmoid(logit);
+    const {downsideProbability:downside,upsideProbability:upside}=regressionTailProbabilities(result);
     const clampP=p=>Math.min(.9999,Math.max(.0001,Number(p)||0));
     const logitP=p=>{const q=clampP(p);return Math.log(q/(1-q));};
     const evidence=(logitP(upside)-logitP(.10))-(logitP(downside)-logitP(.10));
     const position=Math.min(1,Math.max(0,.5+.5*Math.tanh(evidence/2)));
     return {downsideProbability:downside,upsideProbability:upside,position};
+  }
+
+  function regressionTailDrivers(result,tail){
+    const side=tail.position<.42?'downside':tail.position>.58?'upside':null;
+    if(!side)return [];
+    const baseline=regressionTailProbabilities(result);
+    const drivers=[];
+    for(const key of FS_TAIL_MODEL.numeric){
+      const counter=regressionTailProbabilities(result,{neutralize:key});
+      const delta=side==='downside'
+        ? baseline.downsideProbability-counter.downsideProbability
+        : baseline.upsideProbability-counter.upsideProbability;
+      if(Number.isFinite(delta)&&Math.abs(delta)>0.01)drivers.push({key,label:FS_TAIL_DRIVER_LABELS[key]||key,delta});
+    }
+    const beautyCounter=regressionTailProbabilities(result,{neutralize:'beauty'});
+    const beautyDelta=side==='downside'
+      ? baseline.downsideProbability-beautyCounter.downsideProbability
+      : baseline.upsideProbability-beautyCounter.upsideProbability;
+    if(Number.isFinite(beautyDelta)&&Math.abs(beautyDelta)>0.01)drivers.push({key:'beauty',label:'Cosmetics',delta:beautyDelta});
+    return drivers.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,3).map(d=>({...d,direction:d.delta>=0?'up':'down'}));
+  }
+
+  function regressionTailDriverMarkup(result,tail){
+    const drivers=regressionTailDrivers(result,tail);
+    if(!drivers.length)return '';
+    const side=tail.position<.42?'underperforming':'overperforming';
+    const items=drivers.map(d=>`<span class="regression-tail-driver"><b>${d.direction==='up'?'↑':'↓'}</b> ${regressionEscape(d.label)}</span>`).join('');
+    return `<div class="regression-tail-drivers" aria-label="Main tail drivers"><strong>Tail drivers</strong><span class="regression-tail-drivers-context">${side}</span><div>${items}</div></div>`;
   }
 
   function regressionAttributionMarkup(result){
@@ -1425,9 +1471,10 @@
     const baseWidth=Math.max(1,Math.min(50,Math.abs(a.displayBaseline)/max*50));
     const baseRow=`<div class="regression-attribution-row regression-attribution-baseline" role="row"><div class="regression-attribution-label">${baseLabel}</div><div class="regression-attribution-negative"></div><div class="regression-attribution-zero" aria-hidden="true"></div><div class="regression-attribution-positive"><span class="regression-attribution-bar positive" style="width:${baseWidth.toFixed(2)}%"></span></div><div class="regression-attribution-value positive">${regressionFormatAttribution(a.displayBaseline)}</div></div>`;
     const tail=regressionTailScore(result);
+    const tailDriverMarkup=regressionTailDriverMarkup(result,tail);
     const warnings=Array.isArray(result.modelRangeWarnings)?result.modelRangeWarnings:[];
     const warningMarkup=warnings.length?`<div class="regression-model-warning" role="note"><strong>Model range warning</strong><span>${warnings.map(w=>`${regressionEscape(w.label)} is ${w.direction==='below'?'below':'above'} the range normally observed in the regression training data (${w.direction==='below'?`under ${w.bound.toLocaleString('en-CA')}`:`over ${w.bound.toLocaleString('en-CA')}`}). Prediction may be unreliable.`).join(' ')}</span></div>`:'';
-    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div>${warningMarkup}<div class="regression-tail-spectrum" aria-label="Tail position spectrum"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><div class="regression-tail-track"><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" style="left:${(tail.position*100).toFixed(2)}%" aria-label="Tail position ${tail.position<.42?'leans toward underperforming':tail.position>.58?'leans toward overperforming':'near the centre'}"></b></div><span class="regression-tail-label regression-tail-right">Risk of overperforming</span></div><div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
+    return `<div class="regression-attribution-card"><div class="regression-attribution-head"><div><strong>Regression Front Sales</strong><span>Driver effect attribution</span></div><button type="button" class="regression-popup-close" aria-label="Close">×</button></div><div class="regression-attribution-prediction"><span>Predicted FS Sales</span><strong>${regressionFormatAttribution(a.prediction).replace(/^\+/,'')}</strong></div>${warningMarkup}<div class="regression-tail-spectrum" aria-label="Tail position spectrum"><span class="regression-tail-label regression-tail-left">Risk of underperforming</span><div class="regression-tail-track"><i class="regression-tail-boundary left" aria-hidden="true"></i><i class="regression-tail-boundary middle" aria-hidden="true"></i><i class="regression-tail-boundary right" aria-hidden="true"></i><b class="regression-tail-marker" style="left:${(tail.position*100).toFixed(2)}%" aria-label="Tail position ${tail.position<.42?'leans toward underperforming':tail.position>.58?'leans toward overperforming':'near the centre'}"></b></div><span class="regression-tail-label regression-tail-right">Risk of overperforming</span></div>${tailDriverMarkup}<div class="regression-attribution-axis"><span></span><span>Negative</span><span>0</span><span>Positive</span><span></span></div><div class="regression-attribution-list" role="table" aria-label="Regression driver effects">${rows}${baseRow}</div></div>`;
   }
 
   function clearRegressionFrontSalesResult(){
